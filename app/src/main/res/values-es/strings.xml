@@ -1,0 +1,234 @@
+<resources>
+    <string name="app_name">TennisScoreSP</string>
+
+    <!-- Navigation -->
+    <string name="nav_home">Inicio</string>
+    <string name="nav_players">Jugadores</string>
+    <string name="nav_add_match">Agregar</string>
+    <string name="nav_matches">Partidos</string>
+    <string name="nav_stats">Estadísticas</string>
+
+    <!-- Auth -->
+    <string name="auth_headline">Cada Punto. Cada Partido.</string>
+    <string name="auth_subtitle">Registra partidos en menos de 30 segundos, sigue tus duelos directos y analiza tu rendimiento con sincronización en la nube.</string>
+    <string name="auth_sign_in_google">Continuar con Google</string>
+    <string name="auth_signing_in">Iniciando sesión…</string>
+    <string name="auth_badge_fast">Registro en 30s</string>
+    <string name="auth_badge_offline">Modo Sin Conexión</string>
+    <string name="auth_badge_stats">Análisis Pro</string>
+
+    <!-- Greetings -->
+    <string name="greeting_morning">Buenos Días</string>
+    <string name="greeting_afternoon">Buenas Tardes</string>
+    <string name="greeting_evening">Buenas Noches</string>
+
+    <!-- Home -->
+    <string name="home_your_record">Tu Récord</string>
+    <string name="home_win_rate">% Victorias</string>
+    <string name="home_matches">Partidos</string>
+    <string name="home_wins">Ganados</string>
+    <string name="home_losses">Perdidos</string>
+    <string name="home_add_match_cta">Agregar Partido</string>
+    <string name="home_recent_matches">Partidos Recientes</string>
+    <string name="home_recent_opponents">Rivales Recientes</string>
+    <string name="home_view_all">Ver todo</string>
+    <string name="home_empty_matches_title">Sin partidos registrados</string>
+    <string name="home_empty_matches_subtitle">Toca Agregar Partido para registrar tu primer set en 30 segundos.</string>
+    <string name="home_empty_opponents_title">Sin jugadores aún</string>
+    <string name="home_empty_opponents_subtitle">Agrega rivales para seguir el historial cara a cara y notas.</string>
+    <string name="home_online">En línea</string>
+    <string name="home_offline">Sin conexión</string>
+
+    <!-- Results & Formats & Surfaces -->
+    <string name="result_won">Ganado</string>
+    <string name="result_lost">Perdido</string>
+    <string name="result_tied">Empatado</string>
+    <string name="result_incomplete">Incompleto</string>
+    <string name="format_singles">Singles</string>
+    <string name="format_doubles">Dobles</string>
+    <string name="surface_hard">Dura</string>
+    <string name="surface_clay">Arcilla</string>
+    <string name="surface_grass">Césped</string>
+    <string name="surface_other">Otra</string>
+    <string name="hand_right">Diestro</string>
+    <string name="hand_left">Zurdo</string>
+    <string name="hand_unknown">Desconocida</string>
+
+    <!-- Players -->
+    <string name="players_title">Jugadores</string>
+    <string name="players_search_hint">Buscar por nombre o club…</string>
+    <string name="players_sort_name">Orden: Nombre</string>
+    <string name="players_sort_matches">Orden: Más Partidos</string>
+    <string name="players_add_opponent">Nuevo Jugador</string>
+    <string name="players_matches_count">%1$d Partidos</string>
+    <string name="players_one_match">1 Partido</string>
+    <string name="players_h2h_lead">Ventaja +%1$d</string>
+    <string name="players_h2h_tied">Empate</string>
+    <string name="players_h2h_behind">Abajo %1$d</string>
+    <string name="players_empty_title">No hay jugadores</string>
+    <string name="players_empty_subtitle">Registra a tus rivales o compañeros de dobles para seguir estadísticas.</string>
+
+    <!-- Create / Edit Opponent -->
+    <string name="opponent_create_title">Nuevo Jugador</string>
+    <string name="opponent_edit_title">Editar Jugador</string>
+    <string name="opponent_first_name">Nombre *</string>
+    <string name="opponent_last_name">Apellido (Opcional)</string>
+    <string name="opponent_club">Club (Opcional)</string>
+    <string name="opponent_phone">Teléfono (Opcional)</string>
+    <string name="opponent_birth_year">Año de Nacimiento (Opcional)</string>
+    <string name="opponent_playing_profile">Perfil de Juego</string>
+    <string name="opponent_primary_sport">Deporte Principal: Tenis</string>
+    <string name="opponent_dominant_hand">Mano Dominante</string>
+    <string name="opponent_notes_title">Notas Privadas</string>
+    <string name="opponent_notes_hint">ej. Derecha fuerte, revés débil, evitar peloteos cruzados…</string>
+    <string name="opponent_save">Guardar Jugador</string>
+    <string name="opponent_error_names">El nombre es obligatorio.</string>
+
+    <!-- Opponent Profile -->
+    <string name="opponent_profile_title">Perfil del Jugador</string>
+    <string name="opponent_h2h_title">Cara a Cara</string>
+    <string name="opponent_last_match">Último Partido</string>
+    <string name="opponent_current_streak">Racha Actual</string>
+    <string name="opponent_match_history">Historial de Partidos</string>
+    <string name="opponent_delete">Eliminar Jugador</string>
+    <string name="opponent_delete_confirm">¿Eliminar este jugador? Sus partidos seguirán en el historial.</string>
+
+    <!-- Add / Edit Match -->
+    <string name="match_add_title">Agregar Partido</string>
+    <string name="match_edit_title">Editar Partido</string>
+    <string name="match_format_label">Formato</string>
+    <string name="match_opponent_label">Rival</string>
+    <string name="match_teammate_label">Tu Compañero</string>
+    <string name="match_opponent1_label">Rival 1</string>
+    <string name="match_opponent2_label">Rival 2</string>
+    <string name="match_select_player">Seleccionar jugador…</string>
+    <string name="match_select_or_search_player">Buscar o elegir jugador…</string>
+    <string name="match_player_search_hint">Búsqueda rápida por nombre o club…</string>
+    <string name="match_player_picker_count">%1$d jugadores</string>
+    <string name="match_player_no_results">Sin resultados para \"%1$s\"</string>
+    <string name="match_player_create_named">+ Crear \"%1$s\"</string>
+    <string name="match_player_selected">Seleccionado</string>
+    <string name="match_player_role_teammate">Compañero</string>
+    <string name="match_player_role_opp1">Rival 1</string>
+    <string name="match_player_role_opp2">Rival 2</string>
+    <string name="match_create_inline">+ Crear</string>
+    <string name="match_sets_label">Sets</string>
+    <string name="match_set_n">Set %1$d</string>
+    <string name="match_you">Tú</string>
+    <string name="match_team_you">Tu Equipo</string>
+    <string name="match_opponent_short">Rival</string>
+    <string name="match_add_set">Agregar Set</string>
+    <string name="match_remove_set">Quitar set</string>
+    <string name="match_status_auto">Resultado Auto</string>
+    <string name="match_status_incomplete">Marcar Incompleto</string>
+    <string name="match_allow_tied_incomplete">Permitir Empate o Incompleto</string>
+    <string name="match_context_label">Contexto del Partido</string>
+    <string name="match_date_label">Fecha</string>
+    <string name="match_time_label">Hora de inicio</string>
+    <string name="match_surface_label">Superficie</string>
+    <string name="match_duration_label">Duración (min)</string>
+    <string name="match_duration_custom">Otro</string>
+    <string name="match_location_label">Ubicación (Opcional)</string>
+    <string name="match_location_hint">ej. Cancha Central 3</string>
+    <string name="match_notes_label">Notas Privadas (Opcional)</string>
+    <string name="match_notes_hint">Buen saque hoy, mejorar juego de pies…</string>
+    <string name="match_rating_label">Sensación del Partido (Opcional)</string>
+    <string name="match_save_cta">Guardar Partido</string>
+    <string name="match_validation_opponent">Selecciona un rival para continuar.</string>
+    <string name="match_validation_doubles">Selecciona tu compañero y ambos rivales.</string>
+    <string name="match_validation_sets">Agrega al menos un set con marcador.</string>
+
+    <!-- Matches History -->
+    <string name="matches_title">Partidos</string>
+    <string name="matches_search_hint">Buscar rival, club, cancha, notas…</string>
+    <string name="matches_tab_active">Activos</string>
+    <string name="matches_tab_archived">Archivados</string>
+    <string name="matches_filter_all">Todos</string>
+    <string name="matches_empty_title">Sin partidos</string>
+    <string name="matches_empty_subtitle">Prueba ajustar los filtros o registra un nuevo partido.</string>
+    <string name="matches_archive">Archivar</string>
+    <string name="matches_restore">Restaurar</string>
+    <string name="matches_delete">Eliminar</string>
+
+    <!-- Match Detail -->
+    <string name="match_detail_title">Detalle del Partido</string>
+    <string name="match_detail_sets">Marcador por Set</string>
+    <string name="match_detail_duration_min">%1$d min</string>
+    <string name="match_detail_share">Compartir</string>
+    <string name="match_detail_edit">Editar</string>
+    <string name="match_detail_delete">Eliminar</string>
+    <string name="match_detail_delete_confirm">¿Eliminar este partido permanentemente?</string>
+
+    <!-- Stats -->
+    <string name="stats_title">Estadísticas</string>
+    <string name="stats_overview">Resumen</string>
+    <string name="stats_recent_form">Forma Reciente (Últimos 10)</string>
+    <string name="stats_by_surface">Rendimiento por Superficie</string>
+    <string name="stats_analytics">Análisis Avanzado</string>
+    <string name="stats_current_streak">Racha Actual</string>
+    <string name="stats_longest_streak">Mejor Racha</string>
+    <string name="stats_most_played">Rival Más Jugado</string>
+    <string name="stats_most_defeated">Más Derrotado</string>
+    <string name="stats_toughest">Rival Más Difícil</string>
+    <string name="stats_best_surface">Mejor Superficie</string>
+    <string name="stats_worst_surface">Superficie Más Difícil</string>
+    <string name="stats_avg_duration">Duración Promedio</string>
+    <string name="stats_monthly_activity">Actividad Mensual</string>
+    <string name="stats_yearly_activity">Actividad Anual</string>
+    <string name="stats_no_data">Aún sin datos suficientes</string>
+
+    <!-- Profile & Settings Screen -->
+    <string name="profile_settings_title">Perfil y Ajustes</string>
+    <string name="profile_section_account">CUENTA</string>
+    <string name="profile_section_details">DETALLES DEL PERFIL</string>
+    <string name="profile_section_language">IDIOMA</string>
+    <string name="profile_section_appearance">APARIENCIA</string>
+    <string name="profile_section_match_defaults">AJUSTES DE PARTIDO</string>
+    <string name="profile_section_data">DATOS</string>
+    <string name="profile_section_about">ACERCA DE</string>
+    <string name="profile_name">Nombre visible</string>
+    <string name="profile_email">Correo</string>
+    <string name="profile_connected_sign_in">Inicio de sesión conectado</string>
+    <string name="profile_connected_google">Google</string>
+    <string name="profile_age_optional">Edad (opcional)</string>
+    <string name="profile_age">Edad</string>
+    <string name="profile_age_not_set">Sin definir</string>
+    <string name="profile_hand">Mano de juego</string>
+    <string name="profile_theme">Apariencia</string>
+    <string name="profile_theme_system">Sistema</string>
+    <string name="profile_theme_light">Claro</string>
+    <string name="profile_theme_dark">Oscuro</string>
+    <string name="profile_language">Idioma</string>
+    <string name="profile_lang_system">Automático</string>
+    <string name="profile_lang_helper">Automático sigue el idioma del dispositivo. Los idiomas no compatibles usan inglés.</string>
+    <string name="profile_lang_en">English</string>
+    <string name="profile_lang_es">Español</string>
+    <string name="profile_default_surface">Superficie predeterminada</string>
+    <string name="profile_recently_deleted">Eliminados recientemente</string>
+    <string name="profile_recently_deleted_subtitle">Restaura partidos y jugadores eliminados en los últimos 30 días.</string>
+    <string name="profile_privacy_policy">Política de privacidad</string>
+    <string name="profile_privacy_body">TennisScoreSP guarda tu historial de partidos, perfiles de rivales y notas privadas localmente en tu dispositivo. Google Sign-In se usa únicamente para identificar tu cuenta.</string>
+    <string name="profile_terms_of_use">Términos de uso</string>
+    <string name="profile_terms_body">TennisScoreSP es una herramienta personal para registrar partidos y analizar rendimiento. Tienes control total para restaurar o eliminar tus datos en cualquier momento.</string>
+    <string name="profile_support">Soporte</string>
+    <string name="profile_support_body">¿Necesitas ayuda? Puedes restaurar registros desde Eliminados recientemente o administrar tu perfil desde esta pantalla.</string>
+    <string name="profile_version">Versión %1$s</string>
+    <string name="profile_save">Guardar preferencias</string>
+    <string name="profile_sign_out">Cerrar sesión</string>
+    <string name="profile_delete_account">Eliminar cuenta y datos</string>
+    <string name="profile_delete_account_confirm">¿Eliminar todos tus partidos, jugadores y preferencias guardadas en este dispositivo y cerrar sesión?</string>
+    <string name="profile_privacy_footer">Tu historial de partidos y notas privadas permanecen privados en tu cuenta.</string>
+    <string name="recently_deleted_empty_title">La papelera está vacía</string>
+    <string name="recently_deleted_empty_subtitle">Los partidos y jugadores eliminados permanecen aquí durante 30 días antes de borrarse definitivamente.</string>
+    <string name="recently_deleted_matches">Partidos eliminados</string>
+    <string name="recently_deleted_players">Jugadores eliminados</string>
+    <string name="recently_deleted_restore">Restaurar</string>
+    <string name="recently_deleted_purge">Eliminar definitivamente</string>
+
+    <!-- Common -->
+    <string name="action_cancel">Cancelar</string>
+    <string name="action_confirm">Confirmar</string>
+    <string name="action_close">Cerrar</string>
+    <string name="action_back">Atrás</string>
+    <string name="action_retry">Reintentar</string>
+</resources>

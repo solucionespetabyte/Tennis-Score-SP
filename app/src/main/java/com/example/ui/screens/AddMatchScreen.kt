@@ -1,0 +1,1446 @@
+package com.example.ui.screens
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.CalendarToday
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material.icons.rounded.PersonSearch
+import androidx.compose.material.icons.rounded.Remove
+import androidx.compose.material.icons.rounded.Schedule
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDefaults
+import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TimePicker
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.minimumInteractiveComponentSize
+import androidx.compose.material3.rememberDatePickerState
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.rememberTimePickerState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.example.R
+import com.example.data.model.CourtSurface
+import com.example.data.model.DominantHand
+import com.example.data.model.MatchFormat
+import com.example.data.model.MatchRecord
+import com.example.data.model.MatchResult
+import com.example.data.model.MatchSetItem
+import com.example.data.model.Opponent
+import com.example.data.model.TennisAnalytics
+import com.example.ui.components.RatingPickerRow
+import com.example.ui.components.ResultBadge
+import com.example.ui.components.formatMatchDate
+import com.example.ui.components.formatMatchTime
+import com.example.ui.theme.LocalTennisColors
+import java.text.Normalizer
+import java.util.Calendar
+import java.util.TimeZone
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+
+private enum class InlineTarget { OPPONENT_1, TEAMMATE, OPPONENT_2 }
+
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@Composable
+fun AddEditMatchScreen(
+    existingMatch: MatchRecord?,
+    defaultSurface: CourtSurface = CourtSurface.HARD,
+    opponents: List<Opponent>,
+    userDisplayName: String,
+    onBack: () -> Unit,
+    onCreateOpponentInline: suspend (firstName: String, lastName: String, club: String?, hand: DominantHand) -> Result<String>,
+    onSaveMatch: suspend (
+        opponentId: String,
+        opponentName: String,
+        opponentClub: String?,
+        teammateId: String?,
+        teammateName: String?,
+        opponent2Id: String?,
+        opponent2Name: String?,
+        format: MatchFormat,
+        surface: CourtSurface,
+        matchDateMillis: Long,
+        durationMinutes: Long,
+        location: String?,
+        result: MatchResult,
+        sets: List<MatchSetItem>,
+        notes: String?,
+        rating: Long?,
+    ) -> Result<*>,
+) {
+    val tennisColors = LocalTennisColors.current
+    val scope = rememberCoroutineScope()
+
+    var format by remember(existingMatch) { mutableStateOf(existingMatch?.formatEnum ?: MatchFormat.SINGLES) }
+    var selectedOpponentId by remember(existingMatch) { mutableStateOf(existingMatch?.opponentId ?: "") }
+    var selectedTeammateId by remember(existingMatch) { mutableStateOf(existingMatch?.teammateId ?: "") }
+    var selectedOpponent2Id by remember(existingMatch) { mutableStateOf(existingMatch?.opponent2Id ?: "") }
+
+    val sets = remember(existingMatch) {
+        mutableStateListOf<MatchSetItem>().apply {
+            if (existingMatch != null && existingMatch.sets.isNotEmpty()) {
+                addAll(existingMatch.sets.sortedBy { it.setNumber })
+            } else {
+                add(MatchSetItem(setNumber = 1L, userGames = 0L, opponentGames = 0L))
+            }
+        }
+    }
+
+    var markIncomplete by remember(existingMatch) {
+        mutableStateOf(existingMatch?.resultEnum == MatchResult.INCOMPLETE)
+    }
+    var surface by remember(existingMatch, defaultSurface) {
+        mutableStateOf(existingMatch?.surfaceEnum ?: defaultSurface)
+    }
+    var matchDateMillis by remember(existingMatch) {
+        mutableStateOf(existingMatch?.matchDateMillis?.takeIf { it > 0L } ?: System.currentTimeMillis())
+    }
+    var durationPreset by remember(existingMatch) {
+        val dur = existingMatch?.durationMinutes ?: 60L
+        mutableStateOf(if (dur in listOf(30L, 60L, 90L, 120L)) dur else -1L)
+    }
+    var customDurationText by remember(existingMatch) {
+        val dur = existingMatch?.durationMinutes ?: 60L
+        mutableStateOf(if (dur in listOf(30L, 60L, 90L, 120L)) "" else dur.toString())
+    }
+    var location by remember(existingMatch) { mutableStateOf(existingMatch?.location ?: "") }
+    var notes by remember(existingMatch) { mutableStateOf(existingMatch?.notes ?: "") }
+    var rating by remember(existingMatch) { mutableStateOf(existingMatch?.rating) }
+
+    var showDatePicker by remember { mutableStateOf(false) }
+    var showTimePicker by remember { mutableStateOf(false) }
+    var inlineDialogTarget by remember { mutableStateOf<InlineTarget?>(null) }
+    var inlineInitialName by remember { mutableStateOf("") }
+    var errorMsg by remember { mutableStateOf<String?>(null) }
+    var isSaving by remember { mutableStateOf(false) }
+
+    val opp1 = opponents.find { it.id == selectedOpponentId }
+    val teammate = opponents.find { it.id == selectedTeammateId }
+    val opp2 = opponents.find { it.id == selectedOpponent2Id }
+
+    val autoResult = TennisAnalytics.determineResult(sets.toList(), markIncomplete)
+
+    val errOpponent = stringResource(R.string.match_validation_opponent)
+    val errDoubles = stringResource(R.string.match_validation_doubles)
+    val errSets = stringResource(R.string.match_validation_sets)
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = {
+                    Text(
+                        text = if (existingMatch == null) {
+                            stringResource(R.string.match_add_title)
+                        } else {
+                            stringResource(R.string.match_edit_title)
+                        },
+                        fontWeight = FontWeight.Bold,
+                    )
+                },
+                navigationIcon = {
+                    IconButton(onClick = onBack, modifier = Modifier.testTag("add_match_back")) {
+                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = stringResource(R.string.action_back))
+                    }
+                },
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
+            )
+        },
+        containerColor = MaterialTheme.colorScheme.background,
+    ) { padding ->
+        Box(
+            modifier = Modifier.fillMaxSize().padding(padding),
+            contentAlignment = Alignment.TopCenter,
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .widthIn(max = 640.dp)
+                    .verticalScroll(rememberScrollState())
+                    .navigationBarsPadding()
+                    .padding(horizontal = 20.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(18.dp),
+            ) {
+                // Format Selector (Singles vs Doubles)
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = stringResource(R.string.match_format_label),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        MatchFormat.entries.forEach { option ->
+                            val selected = format == option
+                            val label = if (option == MatchFormat.SINGLES) {
+                                "${stringResource(R.string.format_singles)} (1v1)"
+                            } else {
+                                "${stringResource(R.string.format_doubles)} (2v2)"
+                            }
+                            Surface(
+                                color = if (selected) tennisColors.tennisGreen else MaterialTheme.colorScheme.surface,
+                                shape = RoundedCornerShape(16.dp),
+                                border = BorderStroke(1.dp, if (selected) tennisColors.tennisGreen else tennisColors.cardBorder),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(48.dp)
+                                    .clip(RoundedCornerShape(16.dp))
+                                    .clickable { format = option }
+                                    .testTag("format_${option.name.lowercase()}"),
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Text(
+                                        text = label,
+                                        style = MaterialTheme.typography.labelLarge,
+                                        fontWeight = FontWeight.Bold,
+                                        color = if (selected) tennisColors.onTennisGreen else MaterialTheme.colorScheme.onSurface,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // Player Selection
+                Surface(
+                    color = MaterialTheme.colorScheme.surface,
+                    shape = RoundedCornerShape(22.dp),
+                    border = BorderStroke(1.dp, tennisColors.cardBorder),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Column(
+                        modifier = Modifier.padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        if (format == MatchFormat.SINGLES) {
+                            PlayerSelectorRow(
+                                label = stringResource(R.string.match_opponent_label),
+                                selectedPlayer = opp1,
+                                fallbackName = existingMatch?.opponentName,
+                                players = opponents,
+                                onSelect = { selectedOpponentId = it.id; errorMsg = null },
+                                onCreateNew = { initialName ->
+                                    inlineInitialName = initialName
+                                    inlineDialogTarget = InlineTarget.OPPONENT_1
+                                },
+                                testTag = "select_opponent_1",
+                            )
+                        } else {
+                            val roleTeammate = stringResource(R.string.match_player_role_teammate)
+                            val roleOpp1 = stringResource(R.string.match_player_role_opp1)
+                            val roleOpp2 = stringResource(R.string.match_player_role_opp2)
+
+                            val teammateAssignedOthers = remember(selectedOpponentId, selectedOpponent2Id, roleOpp1, roleOpp2) {
+                                buildMap {
+                                    if (selectedOpponentId.isNotBlank()) put(selectedOpponentId, roleOpp1)
+                                    if (selectedOpponent2Id.isNotBlank()) put(selectedOpponent2Id, roleOpp2)
+                                }
+                            }
+                            val opp1AssignedOthers = remember(selectedTeammateId, selectedOpponent2Id, roleTeammate, roleOpp2) {
+                                buildMap {
+                                    if (selectedTeammateId.isNotBlank()) put(selectedTeammateId, roleTeammate)
+                                    if (selectedOpponent2Id.isNotBlank()) put(selectedOpponent2Id, roleOpp2)
+                                }
+                            }
+                            val opp2AssignedOthers = remember(selectedTeammateId, selectedOpponentId, roleTeammate, roleOpp1) {
+                                buildMap {
+                                    if (selectedTeammateId.isNotBlank()) put(selectedTeammateId, roleTeammate)
+                                    if (selectedOpponentId.isNotBlank()) put(selectedOpponentId, roleOpp1)
+                                }
+                            }
+
+                            PlayerSelectorRow(
+                                label = stringResource(R.string.match_teammate_label),
+                                selectedPlayer = teammate,
+                                fallbackName = existingMatch?.teammateName,
+                                players = opponents,
+                                assignedRoleByPlayerId = teammateAssignedOthers,
+                                onSelect = { selectedTeammateId = it.id; errorMsg = null },
+                                onCreateNew = { initialName ->
+                                    inlineInitialName = initialName
+                                    inlineDialogTarget = InlineTarget.TEAMMATE
+                                },
+                                testTag = "select_teammate",
+                            )
+                            PlayerSelectorRow(
+                                label = stringResource(R.string.match_opponent1_label),
+                                selectedPlayer = opp1,
+                                fallbackName = existingMatch?.opponentName,
+                                players = opponents,
+                                assignedRoleByPlayerId = opp1AssignedOthers,
+                                onSelect = { selectedOpponentId = it.id; errorMsg = null },
+                                onCreateNew = { initialName ->
+                                    inlineInitialName = initialName
+                                    inlineDialogTarget = InlineTarget.OPPONENT_1
+                                },
+                                testTag = "select_opponent_1",
+                            )
+                            PlayerSelectorRow(
+                                label = stringResource(R.string.match_opponent2_label),
+                                selectedPlayer = opp2,
+                                fallbackName = existingMatch?.opponent2Name,
+                                players = opponents,
+                                assignedRoleByPlayerId = opp2AssignedOthers,
+                                onSelect = { selectedOpponent2Id = it.id; errorMsg = null },
+                                onCreateNew = { initialName ->
+                                    inlineInitialName = initialName
+                                    inlineDialogTarget = InlineTarget.OPPONENT_2
+                                },
+                                testTag = "select_opponent_2",
+                            )
+
+                            // Live Doubles G/A vs F/R preview
+                            val uInit = userDisplayName.trim().firstOrNull()?.uppercaseChar() ?: 'Y'
+                            val tInit = teammate?.firstName?.firstOrNull()?.uppercaseChar() ?: '?'
+                            val o1Init = opp1?.firstName?.firstOrNull()?.uppercaseChar() ?: '?'
+                            val o2Init = opp2?.firstName?.firstOrNull()?.uppercaseChar() ?: '?'
+                            val youShort = userDisplayName.trim().split(" ").firstOrNull().orEmpty().ifBlank { "You" }
+                            val tShort = teammate?.firstName ?: "?"
+                            val o1Short = opp1?.firstName ?: "?"
+                            val o2Short = opp2?.firstName ?: "?"
+                            Surface(
+                                color = tennisColors.tennisGreenSoft,
+                                shape = RoundedCornerShape(14.dp),
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Text(
+                                    text = "$uInit/$tInit vs $o1Init/$o2Init ($youShort / $tShort vs $o1Short / $o2Short)",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                                )
+                            }
+                        }
+                    }
+                }
+
+                // Dynamic Set Builder
+                Surface(
+                    color = MaterialTheme.colorScheme.surface,
+                    shape = RoundedCornerShape(22.dp),
+                    border = BorderStroke(1.dp, tennisColors.cardBorder),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Column(
+                        modifier = Modifier.padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = stringResource(R.string.match_sets_label),
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold,
+                            )
+                            ResultBadge(autoResult)
+                        }
+
+                        sets.forEachIndexed { index, setItem ->
+                            SetScoreStepperRow(
+                                setNumber = index + 1,
+                                userLabel = if (format == MatchFormat.DOUBLES) stringResource(R.string.match_team_you) else stringResource(R.string.match_you),
+                                oppLabel = stringResource(R.string.match_opponent_short),
+                                userGames = setItem.userGames,
+                                oppGames = setItem.opponentGames,
+                                canRemove = sets.size > 1,
+                                onUserGamesChange = { newVal ->
+                                    sets[index] = setItem.copy(userGames = newVal.coerceIn(0L, 99L))
+                                },
+                                onOppGamesChange = { newVal ->
+                                    sets[index] = setItem.copy(opponentGames = newVal.coerceIn(0L, 99L))
+                                },
+                                onRemove = {
+                                    if (sets.size > 1) sets.removeAt(index)
+                                },
+                            )
+                        }
+
+                        OutlinedButton(
+                            onClick = {
+                                sets.add(MatchSetItem(setNumber = (sets.size + 1).toLong(), userGames = 0L, opponentGames = 0L))
+                            },
+                            shape = RoundedCornerShape(14.dp),
+                            border = BorderStroke(1.dp, tennisColors.cardBorder),
+                            colors = ButtonDefaults.outlinedButtonColors(
+                                contentColor = MaterialTheme.colorScheme.onSurface,
+                            ),
+                            modifier = Modifier.fillMaxWidth().testTag("add_set_button"),
+                        ) {
+                            Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(stringResource(R.string.match_add_set), fontWeight = FontWeight.SemiBold)
+                        }
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = stringResource(R.string.match_status_incomplete),
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = FontWeight.Medium,
+                            )
+                            Switch(
+                                checked = markIncomplete,
+                                onCheckedChange = { markIncomplete = it },
+                                colors = SwitchDefaults.colors(
+                                    checkedThumbColor = tennisColors.onTennisGreen,
+                                    checkedTrackColor = tennisColors.tennisGreen,
+                                    uncheckedThumbColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    uncheckedTrackColor = MaterialTheme.colorScheme.surfaceVariant,
+                                    uncheckedBorderColor = tennisColors.cardBorder,
+                                ),
+                                modifier = Modifier.testTag("incomplete_switch"),
+                            )
+                        }
+                    }
+                }
+
+                // Match Context (Date, Surface, Duration, Location, Notes, Rating)
+                Surface(
+                    color = MaterialTheme.colorScheme.surface,
+                    shape = RoundedCornerShape(22.dp),
+                    border = BorderStroke(1.dp, tennisColors.cardBorder),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Column(
+                        modifier = Modifier.padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(14.dp),
+                    ) {
+                        Text(
+                            text = stringResource(R.string.match_context_label),
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                        )
+
+                        // Date & Start Time Selectors
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            OutlinedButton(
+                                onClick = { showDatePicker = true },
+                                shape = RoundedCornerShape(14.dp),
+                                border = BorderStroke(1.dp, tennisColors.cardBorder),
+                                colors = ButtonDefaults.outlinedButtonColors(
+                                    containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+                                    contentColor = MaterialTheme.colorScheme.onSurface,
+                                ),
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                                modifier = Modifier
+                                    .weight(1.15f)
+                                    .height(54.dp)
+                                    .testTag("match_date_button"),
+                            ) {
+                                Icon(
+                                    Icons.Rounded.CalendarToday,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onSurface,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = stringResource(R.string.match_date_label),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = tennisColors.textMuted,
+                                    )
+                                    Text(
+                                        text = formatMatchDate(matchDateMillis),
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
+                            }
+
+                            OutlinedButton(
+                                onClick = { showTimePicker = true },
+                                shape = RoundedCornerShape(14.dp),
+                                border = BorderStroke(1.dp, tennisColors.cardBorder),
+                                colors = ButtonDefaults.outlinedButtonColors(
+                                    containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+                                    contentColor = MaterialTheme.colorScheme.onSurface,
+                                ),
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                                modifier = Modifier
+                                    .weight(0.85f)
+                                    .height(54.dp)
+                                    .testTag("match_time_button"),
+                            ) {
+                                Icon(
+                                    Icons.Rounded.Schedule,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onSurface,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = stringResource(R.string.match_time_label),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = tennisColors.textMuted,
+                                    )
+                                    Text(
+                                        text = formatMatchTime(matchDateMillis),
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
+                            }
+                        }
+
+                        // Surface
+                        Text(
+                            text = stringResource(R.string.match_surface_label),
+                            style = MaterialTheme.typography.labelLarge,
+                        )
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            CourtSurface.entries.forEach { option ->
+                                val label = when (option) {
+                                    CourtSurface.HARD -> stringResource(R.string.surface_hard)
+                                    CourtSurface.CLAY -> stringResource(R.string.surface_clay)
+                                    CourtSurface.GRASS -> stringResource(R.string.surface_grass)
+                                    CourtSurface.OTHER -> stringResource(R.string.surface_other)
+                                }
+                                FilterChip(
+                                    selected = surface == option,
+                                    onClick = { surface = option },
+                                    label = { Text(label) },
+                                    colors = FilterChipDefaults.filterChipColors(
+                                        selectedContainerColor = tennisColors.tennisGreen,
+                                        selectedLabelColor = tennisColors.onTennisGreen,
+                                    ),
+                                )
+                            }
+                        }
+
+                        // Duration Presets
+                        Text(
+                            text = stringResource(R.string.match_duration_label),
+                            style = MaterialTheme.typography.labelLarge,
+                        )
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            listOf(30L, 60L, 90L, 120L).forEach { mins ->
+                                FilterChip(
+                                    selected = durationPreset == mins,
+                                    onClick = { durationPreset = mins },
+                                    label = { Text("${mins}m") },
+                                    colors = FilterChipDefaults.filterChipColors(
+                                        selectedContainerColor = tennisColors.tennisGreen,
+                                        selectedLabelColor = tennisColors.onTennisGreen,
+                                    ),
+                                )
+                            }
+                            FilterChip(
+                                selected = durationPreset == -1L,
+                                onClick = { durationPreset = -1L },
+                                label = { Text(stringResource(R.string.match_duration_custom)) },
+                                colors = FilterChipDefaults.filterChipColors(
+                                    selectedContainerColor = tennisColors.tennisGreen,
+                                    selectedLabelColor = tennisColors.onTennisGreen,
+                                ),
+                            )
+                        }
+
+                        if (durationPreset == -1L) {
+                            OutlinedTextField(
+                                value = customDurationText,
+                                onValueChange = { input -> customDurationText = input.filter { it.isDigit() }.take(3) },
+                                label = { Text(stringResource(R.string.match_duration_label)) },
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                singleLine = true,
+                                shape = RoundedCornerShape(14.dp),
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        }
+
+                        OutlinedTextField(
+                            value = location,
+                            onValueChange = { location = it },
+                            label = { Text(stringResource(R.string.match_location_label)) },
+                            placeholder = { Text(stringResource(R.string.match_location_hint)) },
+                            singleLine = true,
+                            shape = RoundedCornerShape(14.dp),
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+
+                        OutlinedTextField(
+                            value = notes,
+                            onValueChange = { notes = it },
+                            label = { Text(stringResource(R.string.match_notes_label)) },
+                            placeholder = { Text(stringResource(R.string.match_notes_hint)) },
+                            minLines = 2,
+                            maxLines = 5,
+                            shape = RoundedCornerShape(14.dp),
+                            modifier = Modifier.fillMaxWidth().testTag("match_notes_input"),
+                        )
+
+                        Text(
+                            text = stringResource(R.string.match_rating_label),
+                            style = MaterialTheme.typography.labelLarge,
+                        )
+                        RatingPickerRow(
+                            selectedRating = rating,
+                            onSelectRating = { rating = it },
+                        )
+                    }
+                }
+
+                if (errorMsg != null) {
+                    Surface(
+                        color = tennisColors.warningSoft,
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text(
+                            text = errorMsg ?: "",
+                            color = tennisColors.warning,
+                            style = MaterialTheme.typography.bodyMedium,
+                            modifier = Modifier.padding(14.dp),
+                        )
+                    }
+                }
+
+                Button(
+                    onClick = {
+                        val resolvedOpp1Name = opp1?.fullName ?: existingMatch?.opponentName.orEmpty()
+                        if (selectedOpponentId.isBlank() || resolvedOpp1Name.isBlank()) {
+                            errorMsg = errOpponent
+                            return@Button
+                        }
+                        if (format == MatchFormat.DOUBLES) {
+                            val tName = teammate?.fullName ?: existingMatch?.teammateName.orEmpty()
+                            val o2Name = opp2?.fullName ?: existingMatch?.opponent2Name.orEmpty()
+                            if (selectedTeammateId.isBlank() || selectedOpponent2Id.isBlank() || tName.isBlank() || o2Name.isBlank()) {
+                                errorMsg = errDoubles
+                                return@Button
+                            }
+                        }
+                        if (sets.isEmpty()) {
+                            errorMsg = errSets
+                            return@Button
+                        }
+                        val finalDuration = if (durationPreset > 0L) {
+                            durationPreset
+                        } else {
+                            (customDurationText.toLongOrNull() ?: 60L).coerceIn(1L, 600L)
+                        }
+
+                        isSaving = true
+                        scope.launch {
+                            val res = onSaveMatch(
+                                selectedOpponentId,
+                                resolvedOpp1Name,
+                                opp1?.club ?: existingMatch?.opponentClub,
+                                if (format == MatchFormat.DOUBLES) selectedTeammateId else null,
+                                if (format == MatchFormat.DOUBLES) (teammate?.fullName ?: existingMatch?.teammateName) else null,
+                                if (format == MatchFormat.DOUBLES) selectedOpponent2Id else null,
+                                if (format == MatchFormat.DOUBLES) (opp2?.fullName ?: existingMatch?.opponent2Name) else null,
+                                format,
+                                surface,
+                                matchDateMillis,
+                                finalDuration,
+                                location.trim().ifBlank { null },
+                                autoResult,
+                                sets.toList(),
+                                notes.trim().ifBlank { null },
+                                rating,
+                            )
+                            isSaving = false
+                            res.onSuccess { onBack() }
+                                .onFailure { errorMsg = it.localizedMessage }
+                        }
+                    },
+                    enabled = !isSaving,
+                    shape = RoundedCornerShape(18.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = tennisColors.tennisGreen,
+                        contentColor = tennisColors.onTennisGreen,
+                    ),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(56.dp)
+                        .testTag("save_match_button"),
+                ) {
+                    if (isSaving) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(22.dp),
+                            color = tennisColors.onTennisGreen,
+                            strokeWidth = 2.dp,
+                        )
+                    } else {
+                        Text(
+                            text = stringResource(R.string.match_save_cta),
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    if (showDatePicker) {
+        val localCal = remember(matchDateMillis) {
+            Calendar.getInstance().apply { timeInMillis = matchDateMillis }
+        }
+        val initialUtcMillis = remember(matchDateMillis) {
+            Calendar.getInstance(TimeZone.getTimeZone("UTC")).apply {
+                clear()
+                set(
+                    localCal.get(Calendar.YEAR),
+                    localCal.get(Calendar.MONTH),
+                    localCal.get(Calendar.DAY_OF_MONTH),
+                )
+            }.timeInMillis
+        }
+        val datePickerState = rememberDatePickerState(initialSelectedDateMillis = initialUtcMillis)
+        DatePickerDialog(
+            onDismissRequest = { showDatePicker = false },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        datePickerState.selectedDateMillis?.let { utcMillis ->
+                            val utcCal = Calendar.getInstance(TimeZone.getTimeZone("UTC")).apply {
+                                timeInMillis = utcMillis
+                            }
+                            val updatedLocal = Calendar.getInstance().apply {
+                                timeInMillis = matchDateMillis
+                                set(Calendar.YEAR, utcCal.get(Calendar.YEAR))
+                                set(Calendar.MONTH, utcCal.get(Calendar.MONTH))
+                                set(Calendar.DAY_OF_MONTH, utcCal.get(Calendar.DAY_OF_MONTH))
+                            }
+                            matchDateMillis = updatedLocal.timeInMillis
+                        }
+                        showDatePicker = false
+                    },
+                    colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSurface),
+                ) {
+                    Text(stringResource(R.string.action_confirm), fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = { showDatePicker = false },
+                    colors = ButtonDefaults.textButtonColors(contentColor = tennisColors.textMuted),
+                ) {
+                    Text(stringResource(R.string.action_cancel))
+                }
+            },
+        ) {
+            DatePicker(
+                state = datePickerState,
+                colors = DatePickerDefaults.colors(
+                    todayContentColor = MaterialTheme.colorScheme.onSurface,
+                    todayDateBorderColor = MaterialTheme.colorScheme.onSurface,
+                ),
+            )
+        }
+    }
+
+    if (showTimePicker) {
+        val currentCal = remember(matchDateMillis) {
+            Calendar.getInstance().apply { timeInMillis = matchDateMillis }
+        }
+        val timePickerState = rememberTimePickerState(
+            initialHour = currentCal.get(Calendar.HOUR_OF_DAY),
+            initialMinute = currentCal.get(Calendar.MINUTE),
+        )
+        AlertDialog(
+            onDismissRequest = { showTimePicker = false },
+            title = {
+                Text(
+                    text = stringResource(R.string.match_time_label),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                )
+            },
+            text = {
+                Box(
+                    modifier = Modifier.fillMaxWidth(),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    TimePicker(state = timePickerState)
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        val updatedLocal = Calendar.getInstance().apply {
+                            timeInMillis = matchDateMillis
+                            set(Calendar.HOUR_OF_DAY, timePickerState.hour)
+                            set(Calendar.MINUTE, timePickerState.minute)
+                            set(Calendar.SECOND, 0)
+                            set(Calendar.MILLISECOND, 0)
+                        }
+                        matchDateMillis = updatedLocal.timeInMillis
+                        showTimePicker = false
+                    },
+                    colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSurface),
+                ) {
+                    Text(stringResource(R.string.action_confirm), fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = { showTimePicker = false },
+                    colors = ButtonDefaults.textButtonColors(contentColor = tennisColors.textMuted),
+                ) {
+                    Text(stringResource(R.string.action_cancel))
+                }
+            },
+        )
+    }
+
+    inlineDialogTarget?.let { target ->
+        InlineCreateOpponentDialog(
+            initialName = inlineInitialName,
+            onDismiss = {
+                inlineDialogTarget = null
+                inlineInitialName = ""
+            },
+            onCreate = onCreateOpponentInline,
+            onCreated = { newId ->
+                when (target) {
+                    InlineTarget.OPPONENT_1 -> selectedOpponentId = newId
+                    InlineTarget.TEAMMATE -> selectedTeammateId = newId
+                    InlineTarget.OPPONENT_2 -> selectedOpponent2Id = newId
+                }
+                inlineDialogTarget = null
+                inlineInitialName = ""
+            },
+        )
+    }
+}
+
+private fun normalizeSearchText(raw: String): String {
+    val decomposed = Normalizer.normalize(raw, Normalizer.Form.NFD)
+    return buildString(decomposed.length) {
+        for (ch in decomposed) {
+            if (Character.getType(ch) != Character.NON_SPACING_MARK.toInt()) {
+                append(ch.lowercaseChar())
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun PlayerSelectorRow(
+    label: String,
+    selectedPlayer: Opponent?,
+    fallbackName: String?,
+    players: List<Opponent>,
+    assignedRoleByPlayerId: Map<String, String> = emptyMap(),
+    onSelect: (Opponent) -> Unit,
+    onCreateNew: (initialName: String) -> Unit,
+    testTag: String,
+) {
+    val tennisColors = LocalTennisColors.current
+    var showPickerSheet by remember { mutableStateOf(false) }
+    var searchQuery by remember { mutableStateOf("") }
+
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.SemiBold,
+            )
+            TextButton(onClick = { onCreateNew("") }) {
+                Text(
+                    text = stringResource(R.string.match_create_inline),
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onBackground,
+                )
+            }
+        }
+        Surface(
+            color = MaterialTheme.colorScheme.surfaceVariant,
+            shape = RoundedCornerShape(14.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(50.dp)
+                .clip(RoundedCornerShape(14.dp))
+                .clickable {
+                    searchQuery = ""
+                    showPickerSheet = true
+                }
+                .testTag(testTag),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxSize().padding(horizontal = 14.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                val hasSelection = selectedPlayer != null || !fallbackName.isNullOrBlank()
+                val placeholder = if (players.size >= 8) {
+                    stringResource(R.string.match_select_or_search_player)
+                } else {
+                    stringResource(R.string.match_select_player)
+                }
+                Text(
+                    text = selectedPlayer?.fullName ?: fallbackName ?: placeholder,
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = if (hasSelection) {
+                        MaterialTheme.colorScheme.onSurface
+                    } else {
+                        tennisColors.textMuted
+                    },
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    if (players.size >= 8) {
+                        Icon(
+                            imageVector = Icons.Rounded.Search,
+                            contentDescription = null,
+                            tint = tennisColors.textMuted,
+                            modifier = Modifier.size(18.dp),
+                        )
+                    }
+                    Icon(
+                        imageVector = Icons.Rounded.KeyboardArrowDown,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+        }
+    }
+
+    if (showPickerSheet) {
+        val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        val searchFocusRequester = remember { FocusRequester() }
+        val sortedPlayers = remember(players) {
+            players.sortedBy { normalizeSearchText(it.fullName) }
+        }
+        val filteredPlayers = remember(sortedPlayers, searchQuery) {
+            val tokens = normalizeSearchText(searchQuery.trim())
+                .split(Regex("\\s+"))
+                .filter { it.isNotEmpty() }
+            if (tokens.isEmpty()) {
+                sortedPlayers
+            } else {
+                sortedPlayers.filter { player ->
+                    val haystack = normalizeSearchText(
+                        buildString {
+                            append(player.fullName)
+                            if (!player.club.isNullOrBlank()) {
+                                append(' ')
+                                append(player.club)
+                            }
+                        }
+                    )
+                    tokens.all { token -> haystack.contains(token) }
+                }
+            }
+        }
+
+        if (players.size >= 10) {
+            LaunchedEffect(Unit) {
+                delay(150)
+                try {
+                    searchFocusRequester.requestFocus()
+                } catch (_: Exception) {
+                }
+            }
+        }
+
+        ModalBottomSheet(
+            onDismissRequest = { showPickerSheet = false },
+            sheetState = sheetState,
+            containerColor = MaterialTheme.colorScheme.surface,
+            contentColor = MaterialTheme.colorScheme.onSurface,
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .imePadding()
+                    .navigationBarsPadding()
+                    .padding(horizontal = 20.dp)
+                    .padding(bottom = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                // Header
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        Text(
+                            text = label,
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Surface(
+                            color = MaterialTheme.colorScheme.surfaceVariant,
+                            shape = CircleShape,
+                        ) {
+                            Text(
+                                text = stringResource(R.string.match_player_picker_count, players.size),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = tennisColors.textMuted,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                            )
+                        }
+                    }
+                    TextButton(
+                        onClick = {
+                            val prefill = searchQuery.trim()
+                            showPickerSheet = false
+                            onCreateNew(prefill)
+                        },
+                    ) {
+                        Text(
+                            text = stringResource(R.string.match_create_inline),
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                    }
+                }
+
+                // Quick Search Bar (always ready for fast lookup, especially with 50+ players)
+                if (players.isNotEmpty()) {
+                    OutlinedTextField(
+                        value = searchQuery,
+                        onValueChange = { searchQuery = it },
+                        placeholder = { Text(stringResource(R.string.match_player_search_hint)) },
+                        leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
+                        trailingIcon = {
+                            if (searchQuery.isNotEmpty()) {
+                                IconButton(onClick = { searchQuery = "" }) {
+                                    Icon(Icons.Rounded.Close, contentDescription = null)
+                                }
+                            }
+                        },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(
+                            capitalization = KeyboardCapitalization.Words,
+                            imeAction = ImeAction.Search,
+                        ),
+                        shape = RoundedCornerShape(16.dp),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+                            unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+                            unfocusedBorderColor = tennisColors.cardBorder,
+                            focusedBorderColor = MaterialTheme.colorScheme.onSurface,
+                        ),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .focusRequester(searchFocusRequester)
+                            .testTag("${testTag}_search_input"),
+                    )
+                }
+
+                if (filteredPlayers.isEmpty()) {
+                    Surface(
+                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f),
+                        shape = RoundedCornerShape(18.dp),
+                        border = BorderStroke(1.dp, tennisColors.cardBorder),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 20.dp, vertical = 24.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.PersonSearch,
+                                contentDescription = null,
+                                tint = tennisColors.textMuted,
+                                modifier = Modifier.size(36.dp),
+                            )
+                            Text(
+                                text = if (searchQuery.isNotBlank()) {
+                                    stringResource(R.string.match_player_no_results, searchQuery.trim())
+                                } else {
+                                    stringResource(R.string.players_empty_title)
+                                },
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                            Button(
+                                onClick = {
+                                    val prefill = searchQuery.trim()
+                                    showPickerSheet = false
+                                    onCreateNew(prefill)
+                                },
+                                shape = RoundedCornerShape(14.dp),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = tennisColors.tennisGreen,
+                                    contentColor = tennisColors.onTennisGreen,
+                                ),
+                            ) {
+                                Text(
+                                    text = if (searchQuery.isNotBlank()) {
+                                        stringResource(R.string.match_player_create_named, searchQuery.trim())
+                                    } else {
+                                        stringResource(R.string.match_create_inline)
+                                    },
+                                    fontWeight = FontWeight.Bold,
+                                )
+                            }
+                        }
+                    }
+                } else {
+                    LazyColumn(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f, fill = false)
+                            .heightIn(max = 420.dp),
+                        contentPadding = PaddingValues(vertical = 4.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        items(filteredPlayers, key = { it.id }) { player ->
+                            val isSelected = selectedPlayer?.id == player.id
+                            val otherRole = assignedRoleByPlayerId[player.id]
+                            Surface(
+                                color = if (isSelected) {
+                                    tennisColors.tennisGreenSoft
+                                } else {
+                                    MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
+                                },
+                                shape = RoundedCornerShape(16.dp),
+                                border = BorderStroke(
+                                    width = if (isSelected) 1.5.dp else 1.dp,
+                                    color = if (isSelected) tennisColors.tennisGreen else tennisColors.cardBorder,
+                                ),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .minimumInteractiveComponentSize()
+                                    .clip(RoundedCornerShape(16.dp))
+                                    .clickable {
+                                        onSelect(player)
+                                        showPickerSheet = false
+                                    }
+                                    .testTag("${testTag}_option_${player.id}"),
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(40.dp)
+                                            .clip(CircleShape)
+                                            .background(
+                                                if (isSelected) tennisColors.tennisGreen else MaterialTheme.colorScheme.surface
+                                            ),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        Text(
+                                            text = player.initials,
+                                            style = MaterialTheme.typography.titleSmall,
+                                            fontWeight = FontWeight.Bold,
+                                            color = if (isSelected) tennisColors.onTennisGreen else MaterialTheme.colorScheme.onSurface,
+                                        )
+                                    }
+                                    Column(
+                                        modifier = Modifier.weight(1f),
+                                        verticalArrangement = Arrangement.spacedBy(2.dp),
+                                    ) {
+                                        Text(
+                                            text = player.fullName,
+                                            style = MaterialTheme.typography.bodyLarge,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = MaterialTheme.colorScheme.onSurface,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                        val handLabel = when (player.handEnum) {
+                                            DominantHand.RIGHT -> stringResource(R.string.hand_right)
+                                            DominantHand.LEFT -> stringResource(R.string.hand_left)
+                                            DominantHand.UNKNOWN -> null
+                                        }
+                                        val subtitle = listOfNotNull(
+                                            player.club?.takeIf { it.isNotBlank() },
+                                            handLabel,
+                                        ).joinToString(" · ")
+                                        if (subtitle.isNotEmpty()) {
+                                            Text(
+                                                text = subtitle,
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = tennisColors.textMuted,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                            )
+                                        }
+                                    }
+                                    if (otherRole != null && !isSelected) {
+                                        Surface(
+                                            color = MaterialTheme.colorScheme.surface,
+                                            shape = CircleShape,
+                                            border = BorderStroke(1.dp, tennisColors.cardBorder),
+                                        ) {
+                                            Text(
+                                                text = otherRole,
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = tennisColors.textMuted,
+                                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                            )
+                                        }
+                                    }
+                                    if (isSelected) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.Check,
+                                            contentDescription = stringResource(R.string.match_player_selected),
+                                            tint = tennisColors.success,
+                                            modifier = Modifier.size(20.dp),
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SetScoreStepperRow(
+    setNumber: Int,
+    userLabel: String,
+    oppLabel: String,
+    userGames: Long,
+    oppGames: Long,
+    canRemove: Boolean,
+    onUserGamesChange: (Long) -> Unit,
+    onOppGamesChange: (Long) -> Unit,
+    onRemove: () -> Unit,
+) {
+    val tennisColors = LocalTennisColors.current
+    Surface(
+        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
+        shape = RoundedCornerShape(16.dp),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(
+            modifier = Modifier.padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = stringResource(R.string.match_set_n, setNumber),
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.Bold,
+                )
+                if (canRemove) {
+                    IconButton(
+                        onClick = onRemove,
+                        modifier = Modifier.size(32.dp),
+                    ) {
+                        Icon(
+                            Icons.Rounded.Close,
+                            contentDescription = stringResource(R.string.match_remove_set),
+                            tint = tennisColors.textMuted,
+                            modifier = Modifier.size(18.dp),
+                        )
+                    }
+                }
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                GameStepper(
+                    label = userLabel,
+                    value = userGames,
+                    onDecrement = { onUserGamesChange(userGames - 1L) },
+                    onIncrement = { onUserGamesChange(userGames + 1L) },
+                )
+                Text(
+                    text = "-",
+                    style = MaterialTheme.typography.headlineMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = tennisColors.textMuted,
+                )
+                GameStepper(
+                    label = oppLabel,
+                    value = oppGames,
+                    onDecrement = { onOppGamesChange(oppGames - 1L) },
+                    onIncrement = { onOppGamesChange(oppGames + 1L) },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun GameStepper(
+    label: String,
+    value: Long,
+    onDecrement: () -> Unit,
+    onIncrement: () -> Unit,
+) {
+    val tennisColors = LocalTennisColors.current
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            color = tennisColors.textMuted,
+        )
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Surface(
+                color = MaterialTheme.colorScheme.surface,
+                shape = CircleShape,
+                border = BorderStroke(1.dp, tennisColors.cardBorder),
+                modifier = Modifier
+                    .size(40.dp)
+                    .clip(CircleShape)
+                    .clickable(onClick = onDecrement),
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        Icons.Rounded.Remove,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
+            }
+            Text(
+                text = value.toString(),
+                style = MaterialTheme.typography.headlineMedium,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.padding(horizontal = 6.dp),
+            )
+            Surface(
+                color = tennisColors.tennisGreen,
+                shape = CircleShape,
+                modifier = Modifier
+                    .size(40.dp)
+                    .clip(CircleShape)
+                    .clickable(onClick = onIncrement),
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        Icons.Rounded.Add,
+                        contentDescription = null,
+                        tint = tennisColors.onTennisGreen,
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
+            }
+        }
+    }
+}

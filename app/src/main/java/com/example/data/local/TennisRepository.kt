@@ -1,0 +1,421 @@
+package com.example.data.local
+
+import com.example.data.model.AppLanguage
+import com.example.data.model.AppTheme
+import com.example.data.model.CourtSurface
+import com.example.data.model.DominantHand
+import com.example.data.model.MatchFormat
+import com.example.data.model.MatchRecord
+import com.example.data.model.MatchResult
+import com.example.data.model.MatchSetItem
+import com.example.data.model.Opponent
+import com.example.data.model.UserProfile
+import com.google.firebase.Firebase
+import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.auth.FirebaseUser
+import com.google.firebase.auth.auth
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
+import java.util.UUID
+
+class TennisRepository(
+    private val dao: TennisDao,
+    private val auth: FirebaseAuth = Firebase.auth,
+) {
+    private fun requireUserId(): String =
+        auth.currentUser?.uid?.takeIf { it.isNotBlank() }
+            ?: throw IllegalStateException("User must be signed in with Google.")
+
+    fun observeUserProfile(userId: String): Flow<UserProfile?> =
+        dao.observeUserProfile(userId).map { it?.toDomain() }
+
+    fun observeOpponents(userId: String): Flow<List<Opponent>> =
+        dao.observeOpponents(userId).map { list -> list.map { it.toDomain() } }
+
+    fun observeDeletedOpponents(userId: String): Flow<List<Opponent>> =
+        dao.observeDeletedOpponents(userId).map { list -> list.map { it.toDomain() } }
+
+    fun observeMatches(userId: String): Flow<List<MatchRecord>> =
+        dao.observeMatches(userId).map { list -> list.map { it.toDomain() } }
+
+    fun observeDeletedMatches(userId: String): Flow<List<MatchRecord>> =
+        dao.observeDeletedMatches(userId).map { list -> list.map { it.toDomain() } }
+
+    suspend fun ensureUserProfile(user: FirebaseUser): Result<Unit> = try {
+        val uid = requireUserId()
+        check(uid == user.uid)
+        val cutoff = System.currentTimeMillis() - THIRTY_DAYS_MILLIS
+        dao.purgeExpiredOpponents(uid, cutoff)
+        dao.purgeExpiredMatches(uid, cutoff)
+        val existing = dao.getUserProfileOnce(uid)
+        if (existing == null) {
+            val now = System.currentTimeMillis()
+            val cleanName = (user.displayName?.trim()?.takeIf { it.isNotEmpty() } ?: "Tennis Player").take(80)
+            val cleanEmail = (user.email?.trim() ?: "").take(120)
+            val cleanAvatar = user.photoUrl?.toString()?.take(500)
+            dao.upsertUserProfile(
+                UserProfileEntity(
+                    userId = uid,
+                    name = cleanName,
+                    email = cleanEmail,
+                    avatarUrl = cleanAvatar,
+                    age = null,
+                    dominantHand = DominantHand.RIGHT.name,
+                    language = AppLanguage.SYSTEM.name,
+                    theme = AppTheme.SYSTEM.name,
+                    createdAtMillis = now,
+                    updatedAtMillis = now,
+                )
+            )
+        }
+        Result.success(Unit)
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        Result.failure(e)
+    }
+
+    suspend fun updateUserProfile(
+        name: String,
+        age: Long?,
+        dominantHand: DominantHand,
+        language: AppLanguage,
+        theme: AppTheme,
+    ): Result<Unit> = try {
+        val uid = requireUserId()
+        val cleanName = name.trim().take(80)
+        require(cleanName.isNotEmpty()) { "Name must not be empty" }
+        if (age != null) require(age in 5L..120L) { "Age must be between 5 and 120" }
+        val existing = dao.getUserProfileOnce(uid)
+        val now = System.currentTimeMillis()
+        dao.upsertUserProfile(
+            UserProfileEntity(
+                userId = uid,
+                name = cleanName,
+                email = existing?.email ?: auth.currentUser?.email.orEmpty(),
+                avatarUrl = existing?.avatarUrl ?: auth.currentUser?.photoUrl?.toString(),
+                age = age,
+                dominantHand = dominantHand.name,
+                language = language.name,
+                theme = theme.name,
+                createdAtMillis = existing?.createdAtMillis ?: now,
+                updatedAtMillis = now,
+            )
+        )
+        Result.success(Unit)
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        Result.failure(e)
+    }
+
+    suspend fun createOpponent(
+        firstName: String,
+        lastName: String,
+        club: String?,
+        phone: String?,
+        birthYear: Long?,
+        dominantHand: DominantHand,
+        notes: String?,
+    ): Result<String> = try {
+        val uid = requireUserId()
+        val cleanFirst = firstName.trim().take(50)
+        val cleanLast = lastName.trim().take(50)
+        require(cleanFirst.isNotEmpty()) { "First name required" }
+        if (birthYear != null) require(birthYear in 1920L..2030L) { "Invalid birth year" }
+
+        val id = UUID.randomUUID().toString()
+        val now = System.currentTimeMillis()
+        dao.upsertOpponent(
+            OpponentEntity(
+                id = id,
+                userId = uid,
+                firstName = cleanFirst,
+                lastName = cleanLast,
+                club = club?.trim()?.takeIf { it.isNotEmpty() }?.take(80),
+                phone = phone?.trim()?.takeIf { it.isNotEmpty() }?.take(30),
+                birthYear = birthYear,
+                sport = "TENNIS",
+                dominantHand = dominantHand.name,
+                notes = notes?.trim()?.takeIf { it.isNotEmpty() }?.take(2000),
+                createdAtMillis = now,
+                updatedAtMillis = now,
+            )
+        )
+        Result.success(id)
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        Result.failure(e)
+    }
+
+    suspend fun updateOpponent(
+        opponentId: String,
+        firstName: String,
+        lastName: String,
+        club: String?,
+        phone: String?,
+        birthYear: Long?,
+        dominantHand: DominantHand,
+        notes: String?,
+    ): Result<Unit> = try {
+        val uid = requireUserId()
+        require(opponentId.isNotBlank())
+        val cleanFirst = firstName.trim().take(50)
+        val cleanLast = lastName.trim().take(50)
+        require(cleanFirst.isNotEmpty()) { "First name required" }
+        if (birthYear != null) require(birthYear in 1920L..2030L) { "Invalid birth year" }
+
+        val existing = dao.getOpponentOnce(uid, opponentId)
+        val now = System.currentTimeMillis()
+        dao.upsertOpponent(
+            OpponentEntity(
+                id = opponentId,
+                userId = uid,
+                firstName = cleanFirst,
+                lastName = cleanLast,
+                club = club?.trim()?.takeIf { it.isNotEmpty() }?.take(80),
+                phone = phone?.trim()?.takeIf { it.isNotEmpty() }?.take(30),
+                birthYear = birthYear,
+                sport = "TENNIS",
+                dominantHand = dominantHand.name,
+                notes = notes?.trim()?.takeIf { it.isNotEmpty() }?.take(2000),
+                createdAtMillis = existing?.createdAtMillis ?: now,
+                updatedAtMillis = now,
+            )
+        )
+        Result.success(Unit)
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        Result.failure(e)
+    }
+
+    suspend fun deleteOpponent(opponentId: String): Result<Unit> = try {
+        val uid = requireUserId()
+        require(opponentId.isNotBlank())
+        dao.softDeleteOpponent(uid, opponentId, System.currentTimeMillis())
+        Result.success(Unit)
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        Result.failure(e)
+    }
+
+    suspend fun restoreOpponent(opponentId: String): Result<Unit> = try {
+        val uid = requireUserId()
+        require(opponentId.isNotBlank())
+        dao.restoreOpponent(uid, opponentId, System.currentTimeMillis())
+        Result.success(Unit)
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        Result.failure(e)
+    }
+
+    suspend fun deleteOpponentPermanently(opponentId: String): Result<Unit> = try {
+        val uid = requireUserId()
+        require(opponentId.isNotBlank())
+        dao.deleteOpponentPermanently(uid, opponentId)
+        Result.success(Unit)
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        Result.failure(e)
+    }
+
+    suspend fun createMatch(
+        opponentId: String,
+        opponentName: String,
+        opponentClub: String?,
+        teammateId: String?,
+        teammateName: String?,
+        opponent2Id: String?,
+        opponent2Name: String?,
+        format: MatchFormat,
+        surface: CourtSurface,
+        matchDateMillis: Long,
+        durationMinutes: Long,
+        location: String?,
+        result: MatchResult,
+        sets: List<MatchSetItem>,
+        notes: String?,
+        rating: Long?,
+    ): Result<String> = try {
+        val uid = requireUserId()
+        require(opponentId.isNotBlank() && opponentName.isNotBlank()) { "Opponent required" }
+        require(sets.isNotEmpty() && sets.size <= 20) { "At least 1 set required" }
+        require(durationMinutes in 1L..600L) { "Duration must be between 1 and 600 minutes" }
+        if (rating != null) require(rating in 1L..5L) { "Rating must be 1..5" }
+
+        val id = UUID.randomUUID().toString()
+        val now = System.currentTimeMillis()
+        val normalizedSets = sets.mapIndexed { idx, s ->
+            MatchSetItem(
+                setNumber = (idx + 1).toLong(),
+                userGames = s.userGames.coerceIn(0L, 99L),
+                opponentGames = s.opponentGames.coerceIn(0L, 99L),
+            )
+        }
+        dao.upsertMatch(
+            MatchEntity(
+                id = id,
+                userId = uid,
+                opponentId = opponentId,
+                opponentName = opponentName.trim().take(105),
+                opponentClub = opponentClub?.trim()?.takeIf { it.isNotEmpty() }?.take(80),
+                teammateId = teammateId?.takeIf { it.isNotBlank() },
+                teammateName = teammateName?.trim()?.takeIf { it.isNotEmpty() }?.take(105),
+                opponent2Id = opponent2Id?.takeIf { it.isNotBlank() },
+                opponent2Name = opponent2Name?.trim()?.takeIf { it.isNotEmpty() }?.take(105),
+                sport = "TENNIS",
+                format = format.name,
+                surface = surface.name,
+                matchDateMillis = matchDateMillis,
+                durationMinutes = durationMinutes,
+                location = location?.trim()?.takeIf { it.isNotEmpty() }?.take(120),
+                result = result.name,
+                sets = normalizedSets,
+                notes = notes?.trim()?.takeIf { it.isNotEmpty() }?.take(2000),
+                rating = rating,
+                archived = false,
+                createdAtMillis = now,
+                updatedAtMillis = now,
+            )
+        )
+        Result.success(id)
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        Result.failure(e)
+    }
+
+    suspend fun updateMatch(
+        matchId: String,
+        opponentId: String,
+        opponentName: String,
+        opponentClub: String?,
+        teammateId: String?,
+        teammateName: String?,
+        opponent2Id: String?,
+        opponent2Name: String?,
+        format: MatchFormat,
+        surface: CourtSurface,
+        matchDateMillis: Long,
+        durationMinutes: Long,
+        location: String?,
+        result: MatchResult,
+        sets: List<MatchSetItem>,
+        notes: String?,
+        rating: Long?,
+    ): Result<Unit> = try {
+        val uid = requireUserId()
+        require(matchId.isNotBlank())
+        require(opponentId.isNotBlank() && opponentName.isNotBlank())
+        require(sets.isNotEmpty() && sets.size <= 20)
+        require(durationMinutes in 1L..600L)
+        if (rating != null) require(rating in 1L..5L)
+
+        val existing = dao.getMatchOnce(uid, matchId)
+        val now = System.currentTimeMillis()
+        val normalizedSets = sets.mapIndexed { idx, s ->
+            MatchSetItem(
+                setNumber = (idx + 1).toLong(),
+                userGames = s.userGames.coerceIn(0L, 99L),
+                opponentGames = s.opponentGames.coerceIn(0L, 99L),
+            )
+        }
+        dao.upsertMatch(
+            MatchEntity(
+                id = matchId,
+                userId = uid,
+                opponentId = opponentId,
+                opponentName = opponentName.trim().take(105),
+                opponentClub = opponentClub?.trim()?.takeIf { it.isNotEmpty() }?.take(80),
+                teammateId = teammateId?.takeIf { it.isNotBlank() },
+                teammateName = teammateName?.trim()?.takeIf { it.isNotEmpty() }?.take(105),
+                opponent2Id = opponent2Id?.takeIf { it.isNotBlank() },
+                opponent2Name = opponent2Name?.trim()?.takeIf { it.isNotEmpty() }?.take(105),
+                sport = "TENNIS",
+                format = format.name,
+                surface = surface.name,
+                matchDateMillis = matchDateMillis,
+                durationMinutes = durationMinutes,
+                location = location?.trim()?.takeIf { it.isNotEmpty() }?.take(120),
+                result = result.name,
+                sets = normalizedSets,
+                notes = notes?.trim()?.takeIf { it.isNotEmpty() }?.take(2000),
+                rating = rating,
+                archived = existing?.archived ?: false,
+                createdAtMillis = existing?.createdAtMillis ?: now,
+                updatedAtMillis = now,
+            )
+        )
+        Result.success(Unit)
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        Result.failure(e)
+    }
+
+    suspend fun setMatchArchived(matchId: String, archived: Boolean): Result<Unit> = try {
+        val uid = requireUserId()
+        require(matchId.isNotBlank())
+        dao.setMatchArchived(uid, matchId, archived, System.currentTimeMillis())
+        Result.success(Unit)
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        Result.failure(e)
+    }
+
+    suspend fun deleteMatch(matchId: String): Result<Unit> = try {
+        val uid = requireUserId()
+        require(matchId.isNotBlank())
+        dao.softDeleteMatch(uid, matchId, System.currentTimeMillis())
+        Result.success(Unit)
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        Result.failure(e)
+    }
+
+    suspend fun restoreMatch(matchId: String): Result<Unit> = try {
+        val uid = requireUserId()
+        require(matchId.isNotBlank())
+        dao.restoreMatch(uid, matchId, System.currentTimeMillis())
+        Result.success(Unit)
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        Result.failure(e)
+    }
+
+    suspend fun deleteMatchPermanently(matchId: String): Result<Unit> = try {
+        val uid = requireUserId()
+        require(matchId.isNotBlank())
+        dao.deleteMatchPermanently(uid, matchId)
+        Result.success(Unit)
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        Result.failure(e)
+    }
+
+    suspend fun deleteAllUserData(): Result<Unit> = try {
+        val uid = requireUserId()
+        dao.deleteAllMatchesForUser(uid)
+        dao.deleteAllOpponentsForUser(uid)
+        dao.deleteUserProfile(uid)
+        Result.success(Unit)
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        Result.failure(e)
+    }
+
+    private companion object {
+        const val THIRTY_DAYS_MILLIS = 30L * 24L * 60L * 60L * 1000L
+    }
+}

@@ -1,0 +1,148 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidHand(hand) {
+      return hand in ['RIGHT', 'LEFT', 'UNKNOWN'];
+    }
+
+    function isValidUserProfile(data, userId) {
+      return data.userId == userId &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 80 &&
+             data.email is string && data.email.size() <= 120 &&
+             isValidHand(data.dominantHand) &&
+             data.language in ['SYSTEM', 'EN', 'ES'] &&
+             data.theme in ['SYSTEM', 'LIGHT', 'DARK'] &&
+             (!('avatarUrl' in data) || (data.avatarUrl is string && data.avatarUrl.size() <= 500)) &&
+             (!('age' in data) || (data.age is int && data.age >= 5 && data.age <= 120));
+    }
+
+    function isValidOpponent(data, userId) {
+      return data.userId == userId &&
+             data.firstName is string && data.firstName.size() >= 1 && data.firstName.size() <= 50 &&
+             data.lastName is string && data.lastName.size() >= 1 && data.lastName.size() <= 50 &&
+             data.sport in ['TENNIS'] &&
+             isValidHand(data.dominantHand) &&
+             (!('club' in data) || (data.club is string && data.club.size() <= 80)) &&
+             (!('phone' in data) || (data.phone is string && data.phone.size() <= 30)) &&
+             (!('birthYear' in data) || (data.birthYear is int && data.birthYear >= 1920 && data.birthYear <= 2030)) &&
+             (!('notes' in data) || (data.notes is string && data.notes.size() <= 2000));
+    }
+
+    function isValidMatch(data, userId) {
+      return data.userId == userId &&
+             data.opponentId is string && data.opponentId.size() >= 1 && data.opponentId.size() <= 128 &&
+             data.opponentName is string && data.opponentName.size() >= 1 && data.opponentName.size() <= 105 &&
+             data.sport in ['TENNIS'] &&
+             data.format in ['SINGLES', 'DOUBLES'] &&
+             data.surface in ['HARD', 'CLAY', 'GRASS', 'OTHER'] &&
+             data.matchDateMillis is int && data.matchDateMillis > 0 &&
+             data.durationMinutes is int && data.durationMinutes >= 1 && data.durationMinutes <= 600 &&
+             data.result in ['WON', 'LOST', 'TIED', 'INCOMPLETE'] &&
+             data.sets is list && data.sets.size() >= 1 && data.sets.size() <= 20 &&
+             data.sets[0] is map &&
+             data.archived is bool &&
+             (!('opponentClub' in data) || (data.opponentClub is string && data.opponentClub.size() <= 80)) &&
+             (!('teammateId' in data) || (data.teammateId is string && data.teammateId.size() <= 128)) &&
+             (!('teammateName' in data) || (data.teammateName is string && data.teammateName.size() <= 105)) &&
+             (!('opponent2Id' in data) || (data.opponent2Id is string && data.opponent2Id.size() <= 128)) &&
+             (!('opponent2Name' in data) || (data.opponent2Name is string && data.opponent2Name.size() <= 105)) &&
+             (!('location' in data) || (data.location is string && data.location.size() <= 120)) &&
+             (!('notes' in data) || (data.notes is string && data.notes.size() <= 2000)) &&
+             (!('rating' in data) || (data.rating is int && data.rating >= 1 && data.rating <= 5));
+    }
+
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+
+      allow create: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       incoming().keys().hasAll(['userId', 'name', 'email', 'dominantHand', 'language', 'theme', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'name', 'email', 'avatarUrl', 'age', 'dominantHand', 'language', 'theme', 'createdAt', 'updatedAt']) &&
+                       incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                       isValidUserProfile(incoming(), userId);
+
+      allow update: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       isValidUserProfile(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['name', 'email', 'avatarUrl', 'age', 'dominantHand', 'language', 'theme', 'updatedAt']);
+
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      match /opponents/{opponentId} {
+        allow get: if isOwner(userId) && isValidId(opponentId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(opponentId) &&
+                         incoming().keys().hasAll(['userId', 'firstName', 'lastName', 'sport', 'dominantHand', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'firstName', 'lastName', 'club', 'phone', 'birthYear', 'sport', 'dominantHand', 'notes', 'createdAt', 'updatedAt']) &&
+                         incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                         incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                         isValidOpponent(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(opponentId) &&
+                         isValidOpponent(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['firstName', 'lastName', 'club', 'phone', 'birthYear', 'sport', 'dominantHand', 'notes', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isValidId(opponentId);
+      }
+
+      match /matches/{matchId} {
+        allow get: if isOwner(userId) && isValidId(matchId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(matchId) &&
+                         incoming().keys().hasAll(['userId', 'opponentId', 'opponentName', 'sport', 'format', 'surface', 'matchDateMillis', 'durationMinutes', 'result', 'sets', 'archived', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'opponentId', 'opponentName', 'opponentClub', 'teammateId', 'teammateName', 'opponent2Id', 'opponent2Name', 'sport', 'format', 'surface', 'matchDateMillis', 'durationMinutes', 'location', 'result', 'sets', 'notes', 'rating', 'archived', 'createdAt', 'updatedAt']) &&
+                         incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                         incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                         isValidMatch(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(matchId) &&
+                         isValidMatch(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['opponentId', 'opponentName', 'opponentClub', 'teammateId', 'teammateName', 'opponent2Id', 'opponent2Name', 'sport', 'format', 'surface', 'matchDateMillis', 'durationMinutes', 'location', 'result', 'sets', 'notes', 'rating', 'archived', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isValidId(matchId);
+      }
+    }
+  }
+}

@@ -1,0 +1,234 @@
+<resources>
+    <string name="app_name">TennisScoreSP</string>
+
+    <!-- Navigation -->
+    <string name="nav_home">Home</string>
+    <string name="nav_players">Players</string>
+    <string name="nav_add_match">Add Match</string>
+    <string name="nav_matches">Matches</string>
+    <string name="nav_stats">Stats</string>
+
+    <!-- Auth -->
+    <string name="auth_headline">Every Point. Every Match.</string>
+    <string name="auth_subtitle">Record matches in under 30 seconds, track head-to-head rivalries, and analyze your court performance with offline cloud sync.</string>
+    <string name="auth_sign_in_google">Sign in with Google</string>
+    <string name="auth_signing_in">Signing in…</string>
+    <string name="auth_badge_fast">30s Match Entry</string>
+    <string name="auth_badge_offline">Offline Ready</string>
+    <string name="auth_badge_stats">Pro Analytics</string>
+
+    <!-- Greetings -->
+    <string name="greeting_morning">Good Morning</string>
+    <string name="greeting_afternoon">Good Afternoon</string>
+    <string name="greeting_evening">Good Evening</string>
+
+    <!-- Home -->
+    <string name="home_your_record">Your Record</string>
+    <string name="home_win_rate">Win Rate</string>
+    <string name="home_matches">Matches</string>
+    <string name="home_wins">Wins</string>
+    <string name="home_losses">Losses</string>
+    <string name="home_add_match_cta">Add Match</string>
+    <string name="home_recent_matches">Recent Matches</string>
+    <string name="home_recent_opponents">Opponent Preview</string>
+    <string name="home_view_all">View all</string>
+    <string name="home_empty_matches_title">No matches recorded yet</string>
+    <string name="home_empty_matches_subtitle">Tap Add Match to log your first set in under 30 seconds.</string>
+    <string name="home_empty_opponents_title">No opponents yet</string>
+    <string name="home_empty_opponents_subtitle">Add players to track head-to-head records and scouting notes.</string>
+    <string name="home_online">Online</string>
+    <string name="home_offline">Offline</string>
+
+    <!-- Results & Formats & Surfaces -->
+    <string name="result_won">Won</string>
+    <string name="result_lost">Lost</string>
+    <string name="result_tied">Tied</string>
+    <string name="result_incomplete">Incomplete</string>
+    <string name="format_singles">Singles</string>
+    <string name="format_doubles">Doubles</string>
+    <string name="surface_hard">Hard</string>
+    <string name="surface_clay">Clay</string>
+    <string name="surface_grass">Grass</string>
+    <string name="surface_other">Other</string>
+    <string name="hand_right">Right</string>
+    <string name="hand_left">Left</string>
+    <string name="hand_unknown">Unknown</string>
+
+    <!-- Players -->
+    <string name="players_title">Players</string>
+    <string name="players_search_hint">Search by name or club…</string>
+    <string name="players_sort_name">Sort: Name</string>
+    <string name="players_sort_matches">Sort: Most Matches</string>
+    <string name="players_add_opponent">Add Player</string>
+    <string name="players_matches_count">%1$d Matches</string>
+    <string name="players_one_match">1 Match</string>
+    <string name="players_h2h_lead">Lead +%1$d</string>
+    <string name="players_h2h_tied">Tied</string>
+    <string name="players_h2h_behind">Behind %1$d</string>
+    <string name="players_empty_title">No players found</string>
+    <string name="players_empty_subtitle">Register your opponents or doubles partners to track rivalries and notes.</string>
+
+    <!-- Create / Edit Opponent -->
+    <string name="opponent_create_title">New Player</string>
+    <string name="opponent_edit_title">Edit Player</string>
+    <string name="opponent_first_name">First Name *</string>
+    <string name="opponent_last_name">Last Name (Optional)</string>
+    <string name="opponent_club">Club (Optional)</string>
+    <string name="opponent_phone">Phone (Optional)</string>
+    <string name="opponent_birth_year">Birth Year (Optional)</string>
+    <string name="opponent_playing_profile">Playing Profile</string>
+    <string name="opponent_primary_sport">Primary Sport: Tennis</string>
+    <string name="opponent_dominant_hand">Dominant Hand</string>
+    <string name="opponent_notes_title">Private Prep Notes</string>
+    <string name="opponent_notes_hint">e.g. Strong forehand, weak backhand, avoid cross-court rallies…</string>
+    <string name="opponent_save">Save Player</string>
+    <string name="opponent_error_names">First name is required.</string>
+
+    <!-- Opponent Profile -->
+    <string name="opponent_profile_title">Player Profile</string>
+    <string name="opponent_h2h_title">Head-to-Head Metrics</string>
+    <string name="opponent_last_match">Last Match</string>
+    <string name="opponent_current_streak">Current Streak</string>
+    <string name="opponent_match_history">Match History</string>
+    <string name="opponent_delete">Delete Player</string>
+    <string name="opponent_delete_confirm">Delete this player profile? Existing matches will remain in history.</string>
+
+    <!-- Add / Edit Match -->
+    <string name="match_add_title">Add Match</string>
+    <string name="match_edit_title">Edit Match</string>
+    <string name="match_format_label">Match Format</string>
+    <string name="match_opponent_label">Opponent</string>
+    <string name="match_teammate_label">Your Teammate</string>
+    <string name="match_opponent1_label">Opponent 1</string>
+    <string name="match_opponent2_label">Opponent 2</string>
+    <string name="match_select_player">Select player…</string>
+    <string name="match_select_or_search_player">Search or select player…</string>
+    <string name="match_player_search_hint">Quick search name or club…</string>
+    <string name="match_player_picker_count">%1$d players</string>
+    <string name="match_player_no_results">No players match \"%1$s\"</string>
+    <string name="match_player_create_named">+ Create \"%1$s\"</string>
+    <string name="match_player_selected">Selected</string>
+    <string name="match_player_role_teammate">Teammate</string>
+    <string name="match_player_role_opp1">Opponent 1</string>
+    <string name="match_player_role_opp2">Opponent 2</string>
+    <string name="match_create_inline">+ New Player</string>
+    <string name="match_sets_label">Sets</string>
+    <string name="match_set_n">Set %1$d</string>
+    <string name="match_you">You</string>
+    <string name="match_team_you">Your Team</string>
+    <string name="match_opponent_short">Opp</string>
+    <string name="match_add_set">Add Set</string>
+    <string name="match_remove_set">Remove set</string>
+    <string name="match_status_auto">Auto Result</string>
+    <string name="match_status_incomplete">Mark Incomplete</string>
+    <string name="match_allow_tied_incomplete">Save as Tied / Incomplete if needed</string>
+    <string name="match_context_label">Match Context</string>
+    <string name="match_date_label">Date</string>
+    <string name="match_time_label">Start Time</string>
+    <string name="match_surface_label">Surface</string>
+    <string name="match_duration_label">Duration (min)</string>
+    <string name="match_duration_custom">Custom</string>
+    <string name="match_location_label">Location (Optional)</string>
+    <string name="match_location_hint">e.g. Club Central Court 3</string>
+    <string name="match_notes_label">Private Match Notes (Optional)</string>
+    <string name="match_notes_hint">Good serve today, need better footwork…</string>
+    <string name="match_rating_label">Match Feeling (Optional)</string>
+    <string name="match_save_cta">Save Match</string>
+    <string name="match_validation_opponent">Please select an opponent.</string>
+    <string name="match_validation_doubles">Please select your teammate and both opponents.</string>
+    <string name="match_validation_sets">Add at least one set with a score.</string>
+
+    <!-- Matches History -->
+    <string name="matches_title">Matches</string>
+    <string name="matches_search_hint">Search opponent, club, location, notes…</string>
+    <string name="matches_tab_active">Active</string>
+    <string name="matches_tab_archived">Archived</string>
+    <string name="matches_filter_all">All</string>
+    <string name="matches_empty_title">No matching matches</string>
+    <string name="matches_empty_subtitle">Try clearing filters or record a new match.</string>
+    <string name="matches_archive">Archive</string>
+    <string name="matches_restore">Restore</string>
+    <string name="matches_delete">Delete</string>
+
+    <!-- Match Detail -->
+    <string name="match_detail_title">Match Details</string>
+    <string name="match_detail_sets">Set Breakdown</string>
+    <string name="match_detail_duration_min">%1$d min</string>
+    <string name="match_detail_share">Share</string>
+    <string name="match_detail_edit">Edit</string>
+    <string name="match_detail_delete">Delete</string>
+    <string name="match_detail_delete_confirm">Permanently delete this match?</string>
+
+    <!-- Stats -->
+    <string name="stats_title">Statistics</string>
+    <string name="stats_overview">Overview</string>
+    <string name="stats_recent_form">Recent Form (Last 10)</string>
+    <string name="stats_by_surface">Performance by Surface</string>
+    <string name="stats_analytics">Advanced Analytics</string>
+    <string name="stats_current_streak">Current Win Streak</string>
+    <string name="stats_longest_streak">Longest Win Streak</string>
+    <string name="stats_most_played">Most Played Opponent</string>
+    <string name="stats_most_defeated">Most Defeated</string>
+    <string name="stats_toughest">Toughest Opponent</string>
+    <string name="stats_best_surface">Best Surface</string>
+    <string name="stats_worst_surface">Worst Surface</string>
+    <string name="stats_avg_duration">Avg Duration</string>
+    <string name="stats_monthly_activity">Monthly Activity</string>
+    <string name="stats_yearly_activity">Yearly Activity</string>
+    <string name="stats_no_data">Not enough data yet</string>
+
+    <!-- Profile & Settings Screen -->
+    <string name="profile_settings_title">Profile &amp; Settings</string>
+    <string name="profile_section_account">ACCOUNT</string>
+    <string name="profile_section_details">PROFILE DETAILS</string>
+    <string name="profile_section_language">LANGUAGE</string>
+    <string name="profile_section_appearance">APPEARANCE</string>
+    <string name="profile_section_match_defaults">MATCH DEFAULTS</string>
+    <string name="profile_section_data">DATA</string>
+    <string name="profile_section_about">ABOUT</string>
+    <string name="profile_name">Display name</string>
+    <string name="profile_email">Email</string>
+    <string name="profile_connected_sign_in">Connected sign-in</string>
+    <string name="profile_connected_google">Google</string>
+    <string name="profile_age_optional">Age (optional)</string>
+    <string name="profile_age">Age</string>
+    <string name="profile_age_not_set">Not set</string>
+    <string name="profile_hand">Playing hand</string>
+    <string name="profile_theme">Appearance</string>
+    <string name="profile_theme_system">System</string>
+    <string name="profile_theme_light">Light</string>
+    <string name="profile_theme_dark">Dark</string>
+    <string name="profile_language">Language</string>
+    <string name="profile_lang_system">Automatic</string>
+    <string name="profile_lang_helper">Automatic follows the device language. Unsupported device languages use English.</string>
+    <string name="profile_lang_en">English</string>
+    <string name="profile_lang_es">Español</string>
+    <string name="profile_default_surface">Default tennis surface</string>
+    <string name="profile_recently_deleted">Recently Deleted</string>
+    <string name="profile_recently_deleted_subtitle">Restore matches and players deleted in the last 30 days.</string>
+    <string name="profile_privacy_policy">Privacy Policy</string>
+    <string name="profile_privacy_body">TennisScoreSP stores your match history, opponent profiles, and private notes locally on your device. Google Sign-In is used solely to identify your profile on this device.</string>
+    <string name="profile_terms_of_use">Terms of Use</string>
+    <string name="profile_terms_body">TennisScoreSP is provided for personal tennis match tracking and analytics. You remain in full control of your match records and may export, restore, or delete your data at any time.</string>
+    <string name="profile_support">Support</string>
+    <string name="profile_support_body">Need help or have feedback? Use the Recent Matches, Players, or Recently Deleted tools to manage your records, or contact TennisScoreSP support.</string>
+    <string name="profile_version">Version %1$s</string>
+    <string name="profile_save">Save Preferences</string>
+    <string name="profile_sign_out">Sign Out</string>
+    <string name="profile_delete_account">Delete Account and Data</string>
+    <string name="profile_delete_account_confirm">Delete all your saved matches, players, and profile preferences on this device and sign out?</string>
+    <string name="profile_privacy_footer">Your match history and opponent notes stay private to your account.</string>
+    <string name="recently_deleted_empty_title">Trash is empty</string>
+    <string name="recently_deleted_empty_subtitle">Deleted matches and players stay here for 30 days before permanent removal.</string>
+    <string name="recently_deleted_matches">Deleted Matches</string>
+    <string name="recently_deleted_players">Deleted Players</string>
+    <string name="recently_deleted_restore">Restore</string>
+    <string name="recently_deleted_purge">Delete Forever</string>
+
+    <!-- Common -->
+    <string name="action_cancel">Cancel</string>
+    <string name="action_confirm">Confirm</string>
+    <string name="action_close">Close</string>
+    <string name="action_back">Back</string>
+    <string name="action_retry">Retry</string>
+</resources>

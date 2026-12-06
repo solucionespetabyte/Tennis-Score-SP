@@ -1,0 +1,225 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated tennis player profile and app preferences.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the user."
+        },
+        "name": {
+          "type": "string",
+          "description": "Display name of the player."
+        },
+        "email": {
+          "type": "string",
+          "description": "Google account email address."
+        },
+        "avatarUrl": {
+          "type": "string",
+          "description": "Optional profile photo URL."
+        },
+        "age": {
+          "type": "integer",
+          "description": "Optional player age."
+        },
+        "dominantHand": {
+          "type": "string",
+          "enum": ["RIGHT", "LEFT", "UNKNOWN"],
+          "description": "Player dominant hand."
+        },
+        "language": {
+          "type": "string",
+          "enum": ["SYSTEM", "EN", "ES"],
+          "description": "Preferred UI language."
+        },
+        "theme": {
+          "type": "string",
+          "enum": ["SYSTEM", "LIGHT", "DARK"],
+          "description": "Preferred color theme."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of creation (FieldValue.serverTimestamp())."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last update (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": ["userId", "name", "email", "dominantHand", "language", "theme", "createdAt", "updatedAt"]
+    },
+    "Opponent": {
+      "title": "Opponent",
+      "description": "Registered opponent or doubles partner profile with private prep notes.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID."
+        },
+        "firstName": {
+          "type": "string",
+          "description": "Opponent first name."
+        },
+        "lastName": {
+          "type": "string",
+          "description": "Opponent last name."
+        },
+        "club": {
+          "type": "string",
+          "description": "Optional tennis club name."
+        },
+        "phone": {
+          "type": "string",
+          "description": "Optional phone number."
+        },
+        "birthYear": {
+          "type": "integer",
+          "description": "Optional birth year."
+        },
+        "sport": {
+          "type": "string",
+          "enum": ["TENNIS"],
+          "description": "Primary sport."
+        },
+        "dominantHand": {
+          "type": "string",
+          "enum": ["RIGHT", "LEFT", "UNKNOWN"],
+          "description": "Opponent dominant hand."
+        },
+        "notes": {
+          "type": "string",
+          "description": "Private tactical preparation notes."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of creation (FieldValue.serverTimestamp())."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last update (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": ["userId", "firstName", "lastName", "sport", "dominantHand", "createdAt", "updatedAt"]
+    },
+    "Match": {
+      "title": "Match",
+      "description": "Recorded singles or doubles tennis match with sets, context, and optional rating.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID."
+        },
+        "opponentId": {
+          "type": "string",
+          "description": "Primary opponent ID."
+        },
+        "opponentName": {
+          "type": "string",
+          "description": "Denormalized primary opponent full name."
+        },
+        "opponentClub": {
+          "type": "string",
+          "description": "Optional primary opponent club."
+        },
+        "teammateId": {
+          "type": "string",
+          "description": "Optional doubles teammate player ID."
+        },
+        "teammateName": {
+          "type": "string",
+          "description": "Optional doubles teammate full name."
+        },
+        "opponent2Id": {
+          "type": "string",
+          "description": "Optional second opponent ID for doubles."
+        },
+        "opponent2Name": {
+          "type": "string",
+          "description": "Optional second opponent full name for doubles."
+        },
+        "sport": {
+          "type": "string",
+          "enum": ["TENNIS"],
+          "description": "Sport type."
+        },
+        "format": {
+          "type": "string",
+          "enum": ["SINGLES", "DOUBLES"],
+          "description": "Match format."
+        },
+        "surface": {
+          "type": "string",
+          "enum": ["HARD", "CLAY", "GRASS", "OTHER"],
+          "description": "Court surface."
+        },
+        "matchDateMillis": {
+          "type": "integer",
+          "description": "Match date timestamp in epoch milliseconds."
+        },
+        "durationMinutes": {
+          "type": "integer",
+          "description": "Match duration in minutes."
+        },
+        "location": {
+          "type": "string",
+          "description": "Optional venue or court location."
+        },
+        "result": {
+          "type": "string",
+          "enum": ["WON", "LOST", "TIED", "INCOMPLETE"],
+          "description": "Match outcome."
+        },
+        "sets": {
+          "type": "array",
+          "description": "List of set score maps (setNumber, userGames, opponentGames)."
+        },
+        "notes": {
+          "type": "string",
+          "description": "Optional private post-match notes."
+        },
+        "rating": {
+          "type": "integer",
+          "description": "Optional 1 to 5 match evaluation rating."
+        },
+        "archived": {
+          "type": "boolean",
+          "description": "Whether the match is archived."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of creation (FieldValue.serverTimestamp())."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last update (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": ["userId", "opponentId", "opponentName", "sport", "format", "surface", "matchDateMillis", "durationMinutes", "result", "sets", "archived", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Authenticated user profile and preferences."
+    },
+    "/users/{userId}/opponents/{opponentId}": {
+      "schema": { "$ref": "#/entities/Opponent" },
+      "description": "User's registered opponents and doubles partners."
+    },
+    "/users/{userId}/matches/{matchId}": {
+      "schema": { "$ref": "#/entities/Match" },
+      "description": "User's recorded tennis matches."
+    }
+  }
+}
