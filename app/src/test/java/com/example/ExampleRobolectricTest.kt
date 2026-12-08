@@ -7,6 +7,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.room.Room
 import androidx.sqlite.db.SupportSQLiteDatabase
 import androidx.sqlite.db.SupportSQLiteOpenHelper
 import androidx.sqlite.db.framework.FrameworkSQLiteOpenHelperFactory
@@ -23,8 +24,10 @@ import com.example.data.model.DominantHand
 import com.example.data.model.MatchFormat
 import com.example.data.model.MatchResult
 import com.example.data.model.MatchSetItem
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -233,5 +236,157 @@ class ExampleRobolectricTest {
         composeRule.waitForIdle()
         assertTrue(launcherCreated)
         assertEquals("Perfil y Ajustes", localized.getString(R.string.profile_settings_title))
+    }
+
+    @Test
+    fun `json backup parser sanitizes unsafe route ids and caps excessive sets`() {
+        val excessiveSetsJson = (1..25).joinToString(",") { idx ->
+            """{"setNumber":$idx,"userGames":6,"opponentGames":4}"""
+        }
+        val maliciousBackup = """
+            {
+              "version": 1,
+              "opponents": [
+                {"id": "../bad/opp?admin=1", "firstName": "Carlos", "lastName": "Alcaraz"},
+                {"id": "safe-teammate", "firstName": "Jannik", "lastName": "Sinner"}
+              ],
+              "matches": [
+                {
+                  "id": "match/1#fragment",
+                  "opponentId": "../bad/opp?admin=1",
+                  "opponentName": "Carlos Alcaraz",
+                  "teammateId": "safe-teammate",
+                  "teammateName": "Jannik Sinner",
+                  "opponent2Id": "../bad/opp?admin=1",
+                  "opponent2Name": "Carlos Alcaraz",
+                  "sport": "PADEL",
+                  "format": "DOUBLES",
+                  "surface": "CLAY",
+                  "matchDateMillis": 1700000000000,
+                  "durationMinutes": 90,
+                  "result": "WON",
+                  "sets": [$excessiveSetsJson]
+                }
+              ]
+            }
+        """.trimIndent()
+
+        val parsed = TennisBackupManager.parseBackup(maliciousBackup, targetUserId = "user-a")
+        assertEquals(2, parsed.opponents.size)
+        val remappedOppId = parsed.opponents[0].id
+        assertNotEquals("../bad/opp?admin=1", remappedOppId)
+        assertTrue(remappedOppId.matches(Regex("^[A-Za-z0-9._-]{1,128}$")))
+
+        assertEquals(1, parsed.matches.size)
+        val match = parsed.matches[0]
+        assertNotEquals("match/1#fragment", match.id)
+        assertTrue(match.id.matches(Regex("^[A-Za-z0-9._-]{1,128}$")))
+        assertEquals(remappedOppId, match.opponentId)
+        assertEquals("safe-teammate", match.teammateId)
+        assertEquals(null, match.opponent2Id)
+        assertEquals("TENNIS", match.sport)
+        assertEquals(20, match.sets.size)
+        assertEquals(1L, match.sets.first().setNumber)
+        assertEquals(20L, match.sets.last().setNumber)
+    }
+
+    @Test
+    fun `backup import transaction remaps colliding ids to protect other accounts`() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val db = Room.inMemoryDatabaseBuilder(context, TennisDatabase::class.java)
+            .allowMainThreadQueries()
+            .build()
+        try {
+            val dao = db.tennisDao()
+            dao.upsertOpponent(
+                OpponentEntity(
+                    id = "shared-opp-1",
+                    userId = "account-a",
+                    firstName = "Private",
+                    lastName = "Player",
+                    club = "Account A Club",
+                    notes = "Secret notes A",
+                    createdAtMillis = 100L,
+                    updatedAtMillis = 100L,
+                )
+            )
+            dao.upsertMatch(
+                MatchEntity(
+                    id = "shared-match-1",
+                    userId = "account-a",
+                    opponentId = "shared-opp-1",
+                    opponentName = "Private Player",
+                    opponentClub = null,
+                    teammateId = null,
+                    teammateName = null,
+                    opponent2Id = null,
+                    opponent2Name = null,
+                    sport = "TENNIS",
+                    format = MatchFormat.SINGLES.name,
+                    surface = CourtSurface.HARD.name,
+                    matchDateMillis = 1700000000000L,
+                    durationMinutes = 60L,
+                    location = null,
+                    result = MatchResult.WON.name,
+                    decidedByTieBreak = false,
+                    sets = listOf(MatchSetItem(1L, 6L, 2L)),
+                    notes = null,
+                    rating = null,
+                    archived = false,
+                    deletedAtMillis = null,
+                    createdAtMillis = 100L,
+                    updatedAtMillis = 100L,
+                )
+            )
+
+            val accountBPayload = TennisBackupManager.parseBackup(
+                rawJson = """
+                    {
+                      "version": 1,
+                      "opponents": [
+                        {"id": "shared-opp-1", "firstName": "Imported", "lastName": "Rival"}
+                      ],
+                      "matches": [
+                        {
+                          "id": "shared-match-1",
+                          "opponentId": "shared-opp-1",
+                          "opponentName": "Imported Rival",
+                          "format": "SINGLES",
+                          "surface": "CLAY",
+                          "matchDateMillis": 1710000000000,
+                          "durationMinutes": 75,
+                          "result": "LOST",
+                          "sets": [{"setNumber": 1, "userGames": 4, "opponentGames": 6}]
+                        }
+                      ]
+                    }
+                """.trimIndent(),
+                targetUserId = "account-b",
+            )
+
+            dao.importBackupTransaction(
+                userId = "account-b",
+                opponents = accountBPayload.opponents,
+                matches = accountBPayload.matches,
+                profileToSave = null,
+            )
+
+            val accountAOpp = dao.getOpponentOnce("account-a", "shared-opp-1")
+            val accountAMatch = dao.getMatchOnce("account-a", "shared-match-1")
+            assertNotNull("Account A opponent must not be overwritten", accountAOpp)
+            assertEquals("Private", accountAOpp?.firstName)
+            assertNotNull("Account A match must not be overwritten", accountAMatch)
+            assertEquals(MatchResult.WON.name, accountAMatch?.result)
+
+            val accountBOpps = dao.getAllOpponentsForUserOnce("account-b")
+            val accountBMatches = dao.getAllMatchesForUserOnce("account-b")
+            assertEquals(1, accountBOpps.size)
+            assertEquals(1, accountBMatches.size)
+            assertNotEquals("shared-opp-1", accountBOpps[0].id)
+            assertNotEquals("shared-match-1", accountBMatches[0].id)
+            assertEquals(accountBOpps[0].id, accountBMatches[0].opponentId)
+        } finally {
+            db.close()
+        }
     }
 }

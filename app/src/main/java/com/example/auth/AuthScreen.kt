@@ -66,7 +66,7 @@ fun AuthScreen(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val credentialManager = remember { CredentialManager.create(context) }
+    val credentialManager = remember(context) { CredentialManager.create(context.applicationContext) }
     val tennisColors = LocalTennisColors.current
 
     var isLoading by remember { mutableStateOf(false) }

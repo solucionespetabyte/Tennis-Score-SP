@@ -79,6 +79,7 @@ import coil.compose.AsyncImage
 import com.example.BuildConfig
 import com.example.R
 import com.example.data.local.BackupExportBundle
+import com.example.data.local.TennisBackupManager
 import com.example.data.local.TennisBackupPayload
 import com.example.data.model.AppLanguage
 import com.example.data.model.AppTheme
@@ -97,6 +98,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.io.ByteArrayOutputStream
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -186,8 +188,20 @@ fun ProfileSettingsScreen(
         scope.launch {
             try {
                 val rawJson = withContext(Dispatchers.IO) {
-                    context.contentResolver.openInputStream(uri)?.bufferedReader(Charsets.UTF_8)?.use {
-                        it.readText()
+                    context.contentResolver.openInputStream(uri)?.use { stream ->
+                        val buffer = ByteArray(8192)
+                        val out = ByteArrayOutputStream()
+                        var totalBytes = 0
+                        while (true) {
+                            val read = stream.read(buffer)
+                            if (read <= 0) break
+                            totalBytes += read
+                            require(totalBytes <= TennisBackupManager.MAX_BACKUP_FILE_BYTES) {
+                                "Backup file exceeds maximum allowed size"
+                            }
+                            out.write(buffer, 0, read)
+                        }
+                        out.toString(Charsets.UTF_8.name())
                     } ?: error("Cannot read backup file")
                 }
                 val payload = onParseBackupJson(rawJson).getOrThrow()

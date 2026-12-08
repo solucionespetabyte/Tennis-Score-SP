@@ -160,6 +160,7 @@
     <string name="match_detail_sets">Set Breakdown</string>
     <string name="match_detail_duration_min">%1$d min</string>
     <string name="match_detail_share">Share</string>
+    <string name="match_share_error">No app available to share this match.</string>
     <string name="match_detail_edit">Edit</string>
     <string name="match_detail_delete">Delete</string>
     <string name="match_detail_delete_confirm">Delete this match? You can restore it from Recently Deleted for 30 days.</string>

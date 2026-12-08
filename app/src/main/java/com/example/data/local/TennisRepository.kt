@@ -46,29 +46,26 @@ class TennisRepository(
         val uid = requireUserId()
         check(uid == user.uid)
         val cutoff = System.currentTimeMillis() - THIRTY_DAYS_MILLIS
-        dao.purgeExpiredOpponents(uid, cutoff)
-        dao.purgeExpiredMatches(uid, cutoff)
-        val existing = dao.getUserProfileOnce(uid)
-        if (existing == null) {
-            val now = System.currentTimeMillis()
-            val cleanName = (user.displayName?.trim()?.takeIf { it.isNotEmpty() } ?: "Tennis Player").take(80)
-            val cleanEmail = (user.email?.trim() ?: "").take(120)
-            val cleanAvatar = user.photoUrl?.toString()?.take(500)
-            dao.upsertUserProfile(
-                UserProfileEntity(
-                    userId = uid,
-                    name = cleanName,
-                    email = cleanEmail,
-                    avatarUrl = cleanAvatar,
-                    age = null,
-                    dominantHand = DominantHand.RIGHT.name,
-                    language = AppLanguage.SYSTEM.name,
-                    theme = AppTheme.SYSTEM.name,
-                    createdAtMillis = now,
-                    updatedAtMillis = now,
-                )
-            )
-        }
+        val now = System.currentTimeMillis()
+        val cleanName = (user.displayName?.trim()?.takeIf { it.isNotEmpty() } ?: "Tennis Player").take(80)
+        val cleanEmail = (user.email?.trim() ?: "").take(120)
+        val cleanAvatar = user.photoUrl?.toString()?.take(500)
+        dao.ensureUserProfileTransaction(
+            userId = uid,
+            cutoffMillis = cutoff,
+            defaultProfile = UserProfileEntity(
+                userId = uid,
+                name = cleanName,
+                email = cleanEmail,
+                avatarUrl = cleanAvatar,
+                age = null,
+                dominantHand = DominantHand.RIGHT.name,
+                language = AppLanguage.SYSTEM.name,
+                theme = AppTheme.SYSTEM.name,
+                createdAtMillis = now,
+                updatedAtMillis = now,
+            ),
+        )
         Result.success(Unit)
     } catch (e: CancellationException) {
         throw e
@@ -155,6 +152,10 @@ class TennisRepository(
         val cleanLast = lastName.trim().take(50)
         require(cleanFirst.isNotEmpty()) { "First name required" }
 
+        val owner = dao.getOpponentOwnerUserId(opponentId)
+        if (owner != null && owner != uid) {
+            throw SecurityException("Player record belongs to another account")
+        }
         val existing = dao.getOpponentOnce(uid, opponentId)
         val now = System.currentTimeMillis()
         dao.upsertOpponent(
@@ -165,6 +166,7 @@ class TennisRepository(
                 lastName = cleanLast,
                 club = club?.trim()?.takeIf { it.isNotEmpty() }?.take(80),
                 notes = notes?.trim()?.takeIf { it.isNotEmpty() }?.take(2000),
+                deletedAtMillis = existing?.deletedAtMillis,
                 createdAtMillis = existing?.createdAtMillis ?: now,
                 updatedAtMillis = now,
             )
@@ -231,8 +233,18 @@ class TennisRepository(
         val uid = requireUserId()
         require(opponentId.isNotBlank() && opponentName.isNotBlank()) { "Opponent required" }
         require(sets.isNotEmpty() && sets.size <= 20) { "At least 1 set required" }
+        require(matchDateMillis > 0L) { "Valid match date required" }
         require(durationMinutes in 1L..600L) { "Duration must be between 1 and 600 minutes" }
         if (rating != null) require(rating in 1L..5L) { "Rating must be 1..5" }
+
+        val cleanTeammateId = teammateId?.takeIf { it.isNotBlank() }
+        val cleanOpp2Id = opponent2Id?.takeIf { it.isNotBlank() }
+        if (format == MatchFormat.DOUBLES) {
+            val selectedIds = listOfNotNull(opponentId, cleanTeammateId, cleanOpp2Id)
+            require(selectedIds.size == selectedIds.toSet().size) {
+                "Each player in doubles can only be selected once"
+            }
+        }
 
         val id = UUID.randomUUID().toString()
         val now = System.currentTimeMillis()
@@ -250,9 +262,9 @@ class TennisRepository(
                 opponentId = opponentId,
                 opponentName = opponentName.trim().take(105),
                 opponentClub = opponentClub?.trim()?.takeIf { it.isNotEmpty() }?.take(80),
-                teammateId = teammateId?.takeIf { it.isNotBlank() },
+                teammateId = cleanTeammateId,
                 teammateName = teammateName?.trim()?.takeIf { it.isNotEmpty() }?.take(105),
-                opponent2Id = opponent2Id?.takeIf { it.isNotBlank() },
+                opponent2Id = cleanOpp2Id,
                 opponent2Name = opponent2Name?.trim()?.takeIf { it.isNotEmpty() }?.take(105),
                 sport = "TENNIS",
                 format = format.name,
@@ -301,9 +313,23 @@ class TennisRepository(
         require(matchId.isNotBlank())
         require(opponentId.isNotBlank() && opponentName.isNotBlank())
         require(sets.isNotEmpty() && sets.size <= 20)
+        require(matchDateMillis > 0L)
         require(durationMinutes in 1L..600L)
         if (rating != null) require(rating in 1L..5L)
 
+        val cleanTeammateId = teammateId?.takeIf { it.isNotBlank() }
+        val cleanOpp2Id = opponent2Id?.takeIf { it.isNotBlank() }
+        if (format == MatchFormat.DOUBLES) {
+            val selectedIds = listOfNotNull(opponentId, cleanTeammateId, cleanOpp2Id)
+            require(selectedIds.size == selectedIds.toSet().size) {
+                "Each player in doubles can only be selected once"
+            }
+        }
+
+        val owner = dao.getMatchOwnerUserId(matchId)
+        if (owner != null && owner != uid) {
+            throw SecurityException("Match record belongs to another account")
+        }
         val existing = dao.getMatchOnce(uid, matchId)
         val now = System.currentTimeMillis()
         val normalizedSets = sets.mapIndexed { idx, s ->
@@ -320,9 +346,9 @@ class TennisRepository(
                 opponentId = opponentId,
                 opponentName = opponentName.trim().take(105),
                 opponentClub = opponentClub?.trim()?.takeIf { it.isNotEmpty() }?.take(80),
-                teammateId = teammateId?.takeIf { it.isNotBlank() },
+                teammateId = cleanTeammateId,
                 teammateName = teammateName?.trim()?.takeIf { it.isNotEmpty() }?.take(105),
-                opponent2Id = opponent2Id?.takeIf { it.isNotBlank() },
+                opponent2Id = cleanOpp2Id,
                 opponent2Name = opponent2Name?.trim()?.takeIf { it.isNotEmpty() }?.take(105),
                 sport = "TENNIS",
                 format = format.name,
@@ -336,6 +362,7 @@ class TennisRepository(
                 notes = notes?.trim()?.takeIf { it.isNotEmpty() }?.take(2000),
                 rating = rating,
                 archived = existing?.archived ?: false,
+                deletedAtMillis = existing?.deletedAtMillis,
                 createdAtMillis = existing?.createdAtMillis ?: now,
                 updatedAtMillis = now,
             )
@@ -393,9 +420,7 @@ class TennisRepository(
 
     suspend fun deleteAllUserData(): Result<Unit> = try {
         val uid = requireUserId()
-        dao.deleteAllMatchesForUser(uid)
-        dao.deleteAllOpponentsForUser(uid)
-        dao.deleteUserProfile(uid)
+        dao.deleteAllUserDataTransaction(uid)
         Result.success(Unit)
     } catch (e: CancellationException) {
         throw e
@@ -438,30 +463,28 @@ class TennisRepository(
 
     suspend fun importBackupPayload(payload: TennisBackupPayload): Result<Unit> = try {
         val uid = requireUserId()
-        if (payload.opponents.isNotEmpty()) {
-            dao.upsertOpponents(payload.opponents.map { it.copy(userId = uid) })
-        }
-        if (payload.matches.isNotEmpty()) {
-            dao.upsertMatches(payload.matches.map { it.copy(userId = uid) })
-        }
-        payload.userPreferences?.let { prefs ->
+        val profileToSave = payload.userPreferences?.let { prefs ->
             val existing = dao.getUserProfileOnce(uid)
             val now = System.currentTimeMillis()
-            dao.upsertUserProfile(
-                UserProfileEntity(
-                    userId = uid,
-                    name = prefs.name ?: existing?.name ?: auth.currentUser?.displayName ?: "Tennis Player",
-                    email = existing?.email ?: auth.currentUser?.email.orEmpty(),
-                    avatarUrl = existing?.avatarUrl ?: auth.currentUser?.photoUrl?.toString(),
-                    age = prefs.age ?: existing?.age,
-                    dominantHand = (prefs.dominantHand ?: existing?.let { DominantHand.fromRaw(it.dominantHand) } ?: DominantHand.RIGHT).name,
-                    language = (prefs.language ?: existing?.let { AppLanguage.fromRaw(it.language) } ?: AppLanguage.SYSTEM).name,
-                    theme = (prefs.theme ?: existing?.let { AppTheme.fromRaw(it.theme) } ?: AppTheme.SYSTEM).name,
-                    createdAtMillis = existing?.createdAtMillis ?: now,
-                    updatedAtMillis = now,
-                )
+            UserProfileEntity(
+                userId = uid,
+                name = prefs.name ?: existing?.name ?: auth.currentUser?.displayName ?: "Tennis Player",
+                email = existing?.email ?: auth.currentUser?.email.orEmpty(),
+                avatarUrl = existing?.avatarUrl ?: auth.currentUser?.photoUrl?.toString(),
+                age = prefs.age ?: existing?.age,
+                dominantHand = (prefs.dominantHand ?: existing?.let { DominantHand.fromRaw(it.dominantHand) } ?: DominantHand.RIGHT).name,
+                language = (prefs.language ?: existing?.let { AppLanguage.fromRaw(it.language) } ?: AppLanguage.SYSTEM).name,
+                theme = (prefs.theme ?: existing?.let { AppTheme.fromRaw(it.theme) } ?: AppTheme.SYSTEM).name,
+                createdAtMillis = existing?.createdAtMillis ?: now,
+                updatedAtMillis = now,
             )
         }
+        dao.importBackupTransaction(
+            userId = uid,
+            opponents = payload.opponents,
+            matches = payload.matches,
+            profileToSave = profileToSave,
+        )
         Result.success(Unit)
     } catch (e: CancellationException) {
         throw e

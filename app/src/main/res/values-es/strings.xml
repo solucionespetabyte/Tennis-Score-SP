@@ -160,6 +160,7 @@
     <string name="match_detail_sets">Marcador por Set</string>
     <string name="match_detail_duration_min">%1$d min</string>
     <string name="match_detail_share">Compartir</string>
+    <string name="match_share_error">No hay una aplicación disponible para compartir este partido.</string>
     <string name="match_detail_edit">Editar</string>
     <string name="match_detail_delete">Eliminar</string>
     <string name="match_detail_delete_confirm">¿Deseas eliminar este partido? Podrás restaurarlo desde Eliminados recientemente durante 30 días.</string>

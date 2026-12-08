@@ -9,6 +9,7 @@ import com.example.data.model.MatchResult
 import com.example.data.model.MatchSetItem
 import org.json.JSONArray
 import org.json.JSONObject
+import java.util.UUID
 
 data class BackupUserPreferences(
     val name: String?,
@@ -38,6 +39,12 @@ data class BackupExportBundle(
 )
 
 object TennisBackupManager {
+
+    const val MAX_BACKUP_FILE_BYTES = 5 * 1024 * 1024
+    private const val MAX_OPPONENTS = 5_000
+    private const val MAX_MATCHES = 5_000
+    private const val MAX_SETS_PER_MATCH = 20
+    private val ROUTE_SAFE_ID_REGEX = Regex("^[A-Za-z0-9._-]{1,128}$")
 
     fun serializeBackup(
         userProfile: UserProfileEntity?,
@@ -135,6 +142,8 @@ object TennisBackupManager {
 
     fun parseBackup(rawJson: String, targetUserId: String): TennisBackupPayload {
         require(rawJson.isNotBlank()) { "Backup file is empty" }
+        require(rawJson.length <= MAX_BACKUP_FILE_BYTES) { "Backup file exceeds maximum allowed size" }
+
         val root = JSONObject(rawJson)
         require(root.has("opponents") || root.has("matches")) { "Invalid TennisScoreSP backup format" }
 
@@ -153,17 +162,39 @@ object TennisBackupManager {
         }
 
         val now = System.currentTimeMillis()
+        val opponentIdRemap = HashMap<String, String>()
+        val usedOpponentIds = HashSet<String>()
+
+        fun mapPlayerId(rawId: String): String {
+            opponentIdRemap[rawId]?.let { return it }
+            val candidate = if (isRouteSafeId(rawId) && rawId !in usedOpponentIds) {
+                rawId
+            } else {
+                var generated: String
+                do {
+                    generated = UUID.randomUUID().toString()
+                } while (generated in usedOpponentIds)
+                generated
+            }
+            opponentIdRemap[rawId] = candidate
+            usedOpponentIds.add(candidate)
+            return candidate
+        }
 
         val opponentsArr = root.optJSONArray("opponents") ?: JSONArray()
+        require(opponentsArr.length() <= MAX_OPPONENTS) { "Backup exceeds maximum player count" }
+        val seenRawOpponentIds = HashSet<String>()
         val opponents = buildList {
             for (i in 0 until opponentsArr.length()) {
                 val obj = opponentsArr.optJSONObject(i) ?: continue
-                val id = obj.optString("id", "").trim()
+                val rawId = obj.optString("id", "").trim()
                 val firstName = obj.optString("firstName", "").trim().take(50)
-                if (id.isEmpty() || firstName.isEmpty()) continue
+                if (rawId.isEmpty() || firstName.isEmpty() || !seenRawOpponentIds.add(rawId)) continue
+
+                val safeId = mapPlayerId(rawId)
                 add(
                     OpponentEntity(
-                        id = id,
+                        id = safeId,
                         userId = targetUserId,
                         firstName = firstName,
                         lastName = obj.optString("lastName", "").trim().take(50),
@@ -178,17 +209,41 @@ object TennisBackupManager {
         }
 
         val matchesArr = root.optJSONArray("matches") ?: JSONArray()
+        require(matchesArr.length() <= MAX_MATCHES) { "Backup exceeds maximum match count" }
+        val usedMatchIds = HashSet<String>()
         val matches = buildList {
             for (i in 0 until matchesArr.length()) {
                 val obj = matchesArr.optJSONObject(i) ?: continue
-                val id = obj.optString("id", "").trim()
-                val oppId = obj.optString("opponentId", "").trim()
+                val rawId = obj.optString("id", "").trim()
+                val rawOppId = obj.optString("opponentId", "").trim()
                 val oppName = obj.optString("opponentName", "").trim().take(105)
-                if (id.isEmpty() || oppId.isEmpty() || oppName.isEmpty()) continue
+                if (rawId.isEmpty() || rawOppId.isEmpty() || oppName.isEmpty()) continue
+
+                val safeMatchId = if (isRouteSafeId(rawId) && rawId !in usedMatchIds) {
+                    rawId
+                } else {
+                    var generated: String
+                    do {
+                        generated = UUID.randomUUID().toString()
+                    } while (generated in usedMatchIds)
+                    generated
+                }
+                usedMatchIds.add(safeMatchId)
+
+                val safeOppId = mapPlayerId(rawOppId)
+                val rawTeammateId = obj.optNullableString("teammateId")?.trim()?.takeIf { it.isNotEmpty() }
+                val rawOpp2Id = obj.optNullableString("opponent2Id")?.trim()?.takeIf { it.isNotEmpty() }
+
+                val format = MatchFormat.fromRaw(obj.optString("format", MatchFormat.SINGLES.name)).name
+                val mappedTeammateId = rawTeammateId?.let(::mapPlayerId)?.takeIf { it != safeOppId }
+                val mappedOpp2Id = rawOpp2Id?.let(::mapPlayerId)?.takeIf {
+                    it != safeOppId && it != mappedTeammateId
+                }
 
                 val setsArr = obj.optJSONArray("sets") ?: JSONArray()
-                val parsedSets = buildList {
-                    for (j in 0 until setsArr.length()) {
+                val rawSets = buildList {
+                    val limit = minOf(setsArr.length(), MAX_SETS_PER_MATCH)
+                    for (j in 0 until limit) {
                         val sObj = setsArr.optJSONObject(j) ?: continue
                         add(
                             MatchSetItem(
@@ -199,26 +254,36 @@ object TennisBackupManager {
                         )
                     }
                 }.ifEmpty { listOf(MatchSetItem(1L, 0L, 0L)) }
+                val parsedSets = rawSets.mapIndexed { idx, s -> s.copy(setNumber = (idx + 1).toLong()) }
 
-                val format = MatchFormat.fromRaw(obj.optString("format", MatchFormat.SINGLES.name)).name
                 val surface = CourtSurface.fromRaw(obj.optString("surface", CourtSurface.HARD.name)).name
                 val result = MatchResult.fromRaw(obj.optString("result", MatchResult.WON.name)).name
+                val rawDateMillis = obj.optLong("matchDateMillis", now)
+                val safeDateMillis = if (rawDateMillis > 0L) rawDateMillis else now
 
                 add(
                     MatchEntity(
-                        id = id,
+                        id = safeMatchId,
                         userId = targetUserId,
-                        opponentId = oppId,
+                        opponentId = safeOppId,
                         opponentName = oppName,
                         opponentClub = obj.optNullableString("opponentClub")?.trim()?.takeIf { it.isNotEmpty() }?.take(80),
-                        teammateId = obj.optNullableString("teammateId")?.trim()?.takeIf { it.isNotEmpty() },
-                        teammateName = obj.optNullableString("teammateName")?.trim()?.takeIf { it.isNotEmpty() }?.take(105),
-                        opponent2Id = obj.optNullableString("opponent2Id")?.trim()?.takeIf { it.isNotEmpty() },
-                        opponent2Name = obj.optNullableString("opponent2Name")?.trim()?.takeIf { it.isNotEmpty() }?.take(105),
-                        sport = obj.optString("sport", "TENNIS").ifBlank { "TENNIS" },
+                        teammateId = mappedTeammateId,
+                        teammateName = if (mappedTeammateId != null) {
+                            obj.optNullableString("teammateName")?.trim()?.takeIf { it.isNotEmpty() }?.take(105)
+                        } else {
+                            null
+                        },
+                        opponent2Id = mappedOpp2Id,
+                        opponent2Name = if (mappedOpp2Id != null) {
+                            obj.optNullableString("opponent2Name")?.trim()?.takeIf { it.isNotEmpty() }?.take(105)
+                        } else {
+                            null
+                        },
+                        sport = "TENNIS",
                         format = format,
                         surface = surface,
-                        matchDateMillis = obj.optLong("matchDateMillis", now),
+                        matchDateMillis = safeDateMillis,
                         durationMinutes = obj.optLong("durationMinutes", 60L).coerceIn(1L, 600L),
                         location = obj.optNullableString("location")?.trim()?.takeIf { it.isNotEmpty() }?.take(120),
                         result = result,
@@ -242,6 +307,11 @@ object TennisBackupManager {
             opponents = opponents,
             matches = matches,
         )
+    }
+
+    private fun isRouteSafeId(id: String): Boolean {
+        if (id == "." || id == "..") return false
+        return ROUTE_SAFE_ID_REGEX.matches(id)
     }
 
     private fun JSONObject.putNullableString(key: String, value: String?) {

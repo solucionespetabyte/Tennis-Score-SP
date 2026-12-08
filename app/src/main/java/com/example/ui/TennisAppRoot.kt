@@ -180,7 +180,7 @@ fun TennisAppAuthenticatedRoot(
 
     val isOnline = rememberIsOnline()
     val context = LocalContext.current
-    val credentialManager = remember { CredentialManager.create(context) }
+    val credentialManager = remember(context) { CredentialManager.create(context.applicationContext) }
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
 
@@ -390,6 +390,7 @@ fun TennisAppAuthenticatedRoot(
                             onBack = { navController.popBackStack() },
                             onEdit = { navController.navigate("match_form?matchId=$matchId") },
                             onDelete = { viewModel.deleteMatch(matchId) },
+                            onStatusMessage = { msg -> viewModel.showStatusMessage(msg) },
                         )
                     }
 

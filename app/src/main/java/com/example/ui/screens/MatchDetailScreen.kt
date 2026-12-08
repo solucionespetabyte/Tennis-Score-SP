@@ -74,10 +74,12 @@ fun MatchDetailScreen(
     onBack: () -> Unit,
     onEdit: () -> Unit,
     onDelete: suspend () -> Result<Unit>,
+    onStatusMessage: (String) -> Unit = {},
 ) {
     val tennisColors = LocalTennisColors.current
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val shareError = stringResource(R.string.match_share_error)
     var showDeleteConfirm by remember { mutableStateOf(false) }
 
     Scaffold(
@@ -110,7 +112,11 @@ fun MatchDetailScreen(
                                     type = "text/plain"
                                     putExtra(Intent.EXTRA_TEXT, shareText)
                                 }
-                                context.startActivity(Intent.createChooser(sendIntent, null))
+                                try {
+                                    context.startActivity(Intent.createChooser(sendIntent, null))
+                                } catch (_: Exception) {
+                                    onStatusMessage(shareError)
+                                }
                             },
                             modifier = Modifier.testTag("match_share_button"),
                         ) {
