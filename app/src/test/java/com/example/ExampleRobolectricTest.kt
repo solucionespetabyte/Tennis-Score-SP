@@ -1,6 +1,12 @@
 package com.example
 
 import android.content.Context
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.sqlite.db.SupportSQLiteDatabase
 import androidx.sqlite.db.SupportSQLiteOpenHelper
 import androidx.sqlite.db.framework.FrameworkSQLiteOpenHelperFactory
@@ -21,6 +27,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -29,6 +36,9 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36])
 class ExampleRobolectricTest {
+
+    @get:Rule
+    val composeRule = createAndroidComposeRule<ComponentActivity>()
 
     @Test
     fun `read string from context`() {
@@ -206,5 +216,22 @@ class ExampleRobolectricTest {
     @Test(expected = Exception::class)
     fun `json backup parser rejects invalid json payload`() {
         TennisBackupManager.parseBackup("""{"unexpected":true}""", targetUserId = "user-1")
+    }
+
+    @Test
+    fun `localized context preserves ActivityResultRegistryOwner for file launchers`() {
+        val localized = createLocalizedContext(composeRule.activity, AppLanguage.ES)
+        var launcherCreated = false
+        composeRule.setContent {
+            CompositionLocalProvider(LocalContext provides localized) {
+                rememberLauncherForActivityResult(
+                    contract = ActivityResultContracts.CreateDocument("application/json"),
+                ) {}
+                launcherCreated = true
+            }
+        }
+        composeRule.waitForIdle()
+        assertTrue(launcherCreated)
+        assertEquals("Perfil y Ajustes", localized.getString(R.string.profile_settings_title))
     }
 }

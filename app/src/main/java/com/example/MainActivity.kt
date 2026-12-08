@@ -1,9 +1,13 @@
 package com.example
 
 import android.content.Context
+import android.content.ContextWrapper
 import android.content.res.Configuration
+import android.content.res.Resources
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.LocalActivityResultRegistryOwner
+import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -42,6 +46,8 @@ class MainActivity : ComponentActivity() {
 @Composable
 fun TennisScoreSPApp() {
     val baseContext = LocalContext.current
+    val activityResultRegistryOwner = LocalActivityResultRegistryOwner.current
+    val backPressedDispatcherOwner = LocalOnBackPressedDispatcherOwner.current
     val prefsStore = remember(baseContext) { AppPreferencesStore(baseContext.applicationContext) }
     val localPrefs by prefsStore.preferences.collectAsStateWithLifecycle(initialValue = LocalAppPreferences())
 
@@ -61,7 +67,19 @@ fun TennisScoreSPApp() {
         onDispose { Firebase.auth.removeAuthStateListener(listener) }
     }
 
-    CompositionLocalProvider(LocalContext provides localizedContext) {
+    val providedValues = remember(
+        localizedContext,
+        activityResultRegistryOwner,
+        backPressedDispatcherOwner,
+    ) {
+        buildList {
+            add(LocalContext provides localizedContext)
+            activityResultRegistryOwner?.let { add(LocalActivityResultRegistryOwner provides it) }
+            backPressedDispatcherOwner?.let { add(LocalOnBackPressedDispatcherOwner provides it) }
+        }.toTypedArray()
+    }
+
+    CompositionLocalProvider(*providedValues) {
         TennisScoreSPTheme(darkTheme = darkTheme) {
             val user = currentUser
             if (user == null) {
@@ -85,16 +103,24 @@ fun TennisScoreSPApp() {
 }
 
 @Composable
-private fun rememberLocalizedContext(base: Context, language: AppLanguage): Context {
+fun rememberLocalizedContext(base: Context, language: AppLanguage): Context {
     return remember(base, language) {
-        val tag = language.tag
-        if (tag == null) {
-            base
-        } else {
-            val locale = Locale.forLanguageTag(tag)
-            val config = Configuration(base.resources.configuration)
-            config.setLocale(locale)
-            base.createConfigurationContext(config)
-        }
+        createLocalizedContext(base, language)
     }
+}
+
+fun createLocalizedContext(base: Context, language: AppLanguage): Context {
+    val tag = language.tag ?: return base
+    val locale = Locale.forLanguageTag(tag)
+    val config = Configuration(base.resources.configuration)
+    config.setLocale(locale)
+    val localizedResources = base.createConfigurationContext(config).resources
+    return LocalizedContextWrapper(base, localizedResources)
+}
+
+private class LocalizedContextWrapper(
+    base: Context,
+    private val localizedResources: Resources,
+) : ContextWrapper(base) {
+    override fun getResources(): Resources = localizedResources
 }
