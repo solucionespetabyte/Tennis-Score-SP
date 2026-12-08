@@ -114,16 +114,12 @@ class TennisRepository(
         firstName: String,
         lastName: String,
         club: String?,
-        phone: String?,
-        birthYear: Long?,
-        dominantHand: DominantHand,
         notes: String?,
     ): Result<String> = try {
         val uid = requireUserId()
         val cleanFirst = firstName.trim().take(50)
         val cleanLast = lastName.trim().take(50)
         require(cleanFirst.isNotEmpty()) { "First name required" }
-        if (birthYear != null) require(birthYear in 1920L..2030L) { "Invalid birth year" }
 
         val id = UUID.randomUUID().toString()
         val now = System.currentTimeMillis()
@@ -134,10 +130,6 @@ class TennisRepository(
                 firstName = cleanFirst,
                 lastName = cleanLast,
                 club = club?.trim()?.takeIf { it.isNotEmpty() }?.take(80),
-                phone = phone?.trim()?.takeIf { it.isNotEmpty() }?.take(30),
-                birthYear = birthYear,
-                sport = "TENNIS",
-                dominantHand = dominantHand.name,
                 notes = notes?.trim()?.takeIf { it.isNotEmpty() }?.take(2000),
                 createdAtMillis = now,
                 updatedAtMillis = now,
@@ -155,9 +147,6 @@ class TennisRepository(
         firstName: String,
         lastName: String,
         club: String?,
-        phone: String?,
-        birthYear: Long?,
-        dominantHand: DominantHand,
         notes: String?,
     ): Result<Unit> = try {
         val uid = requireUserId()
@@ -165,7 +154,6 @@ class TennisRepository(
         val cleanFirst = firstName.trim().take(50)
         val cleanLast = lastName.trim().take(50)
         require(cleanFirst.isNotEmpty()) { "First name required" }
-        if (birthYear != null) require(birthYear in 1920L..2030L) { "Invalid birth year" }
 
         val existing = dao.getOpponentOnce(uid, opponentId)
         val now = System.currentTimeMillis()
@@ -176,10 +164,6 @@ class TennisRepository(
                 firstName = cleanFirst,
                 lastName = cleanLast,
                 club = club?.trim()?.takeIf { it.isNotEmpty() }?.take(80),
-                phone = phone?.trim()?.takeIf { it.isNotEmpty() }?.take(30),
-                birthYear = birthYear,
-                sport = "TENNIS",
-                dominantHand = dominantHand.name,
                 notes = notes?.trim()?.takeIf { it.isNotEmpty() }?.take(2000),
                 createdAtMillis = existing?.createdAtMillis ?: now,
                 updatedAtMillis = now,
@@ -239,6 +223,7 @@ class TennisRepository(
         durationMinutes: Long,
         location: String?,
         result: MatchResult,
+        decidedByTieBreak: Boolean,
         sets: List<MatchSetItem>,
         notes: String?,
         rating: Long?,
@@ -276,6 +261,7 @@ class TennisRepository(
                 durationMinutes = durationMinutes,
                 location = location?.trim()?.takeIf { it.isNotEmpty() }?.take(120),
                 result = result.name,
+                decidedByTieBreak = decidedByTieBreak,
                 sets = normalizedSets,
                 notes = notes?.trim()?.takeIf { it.isNotEmpty() }?.take(2000),
                 rating = rating,
@@ -306,6 +292,7 @@ class TennisRepository(
         durationMinutes: Long,
         location: String?,
         result: MatchResult,
+        decidedByTieBreak: Boolean,
         sets: List<MatchSetItem>,
         notes: String?,
         rating: Long?,
@@ -344,6 +331,7 @@ class TennisRepository(
                 durationMinutes = durationMinutes,
                 location = location?.trim()?.takeIf { it.isNotEmpty() }?.take(120),
                 result = result.name,
+                decidedByTieBreak = decidedByTieBreak,
                 sets = normalizedSets,
                 notes = notes?.trim()?.takeIf { it.isNotEmpty() }?.take(2000),
                 rating = rating,
@@ -408,6 +396,72 @@ class TennisRepository(
         dao.deleteAllMatchesForUser(uid)
         dao.deleteAllOpponentsForUser(uid)
         dao.deleteUserProfile(uid)
+        Result.success(Unit)
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        Result.failure(e)
+    }
+
+    suspend fun exportBackupJson(defaultSurface: CourtSurface): Result<BackupExportBundle> = try {
+        val uid = requireUserId()
+        val profile = dao.getUserProfileOnce(uid)
+        val opponents = dao.getAllOpponentsForUserOnce(uid)
+        val matches = dao.getAllMatchesForUserOnce(uid)
+        val json = TennisBackupManager.serializeBackup(
+            userProfile = profile,
+            defaultSurface = defaultSurface,
+            opponents = opponents,
+            matches = matches,
+        )
+        Result.success(
+            BackupExportBundle(
+                json = json,
+                playerCount = opponents.size,
+                matchCount = matches.size,
+            )
+        )
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        Result.failure(e)
+    }
+
+    fun parseBackupJson(rawJson: String): Result<TennisBackupPayload> = try {
+        val uid = requireUserId()
+        Result.success(TennisBackupManager.parseBackup(rawJson, uid))
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        Result.failure(e)
+    }
+
+    suspend fun importBackupPayload(payload: TennisBackupPayload): Result<Unit> = try {
+        val uid = requireUserId()
+        if (payload.opponents.isNotEmpty()) {
+            dao.upsertOpponents(payload.opponents.map { it.copy(userId = uid) })
+        }
+        if (payload.matches.isNotEmpty()) {
+            dao.upsertMatches(payload.matches.map { it.copy(userId = uid) })
+        }
+        payload.userPreferences?.let { prefs ->
+            val existing = dao.getUserProfileOnce(uid)
+            val now = System.currentTimeMillis()
+            dao.upsertUserProfile(
+                UserProfileEntity(
+                    userId = uid,
+                    name = prefs.name ?: existing?.name ?: auth.currentUser?.displayName ?: "Tennis Player",
+                    email = existing?.email ?: auth.currentUser?.email.orEmpty(),
+                    avatarUrl = existing?.avatarUrl ?: auth.currentUser?.photoUrl?.toString(),
+                    age = prefs.age ?: existing?.age,
+                    dominantHand = (prefs.dominantHand ?: existing?.let { DominantHand.fromRaw(it.dominantHand) } ?: DominantHand.RIGHT).name,
+                    language = (prefs.language ?: existing?.let { AppLanguage.fromRaw(it.language) } ?: AppLanguage.SYSTEM).name,
+                    theme = (prefs.theme ?: existing?.let { AppTheme.fromRaw(it.theme) } ?: AppTheme.SYSTEM).name,
+                    createdAtMillis = existing?.createdAtMillis ?: now,
+                    updatedAtMillis = now,
+                )
+            )
+        }
         Result.success(Unit)
     } catch (e: CancellationException) {
         throw e

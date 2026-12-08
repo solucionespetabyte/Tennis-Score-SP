@@ -21,14 +21,12 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Groups
 import androidx.compose.material.icons.rounded.SportsTennis
-import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -42,6 +40,8 @@ import com.example.data.model.MatchRecord
 import com.example.data.model.Opponent
 import com.example.data.model.RecordSummary
 import com.example.data.model.TennisAnalytics
+import com.example.ui.components.ExpressiveButton
+import com.example.ui.components.ExpressiveTextButton
 import com.example.ui.components.MatchSummaryCard
 import com.example.ui.components.OpponentListCard
 import com.example.ui.components.TennisTopHeader
@@ -130,7 +130,7 @@ fun HomeScreen(
             item {
                 Surface(
                     color = MaterialTheme.colorScheme.surface,
-                    shape = RoundedCornerShape(24.dp),
+                    shape = RoundedCornerShape(28.dp),
                     border = BorderStroke(1.dp, tennisColors.cardBorder),
                     modifier = Modifier
                         .fillMaxWidth()
@@ -178,13 +178,10 @@ fun HomeScreen(
 
             // Primary Action: Add Match CTA
             item {
-                Button(
+                ExpressiveButton(
                     onClick = onAddMatchClick,
-                    shape = RoundedCornerShape(18.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = tennisColors.tennisGreen,
-                        contentColor = tennisColors.onTennisGreen,
-                    ),
+                    restingRadius = 24.dp,
+                    pressedRadius = 14.dp,
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 20.dp)
@@ -322,11 +319,14 @@ private fun SectionHeaderRow(
             style = MaterialTheme.typography.titleLarge,
             fontWeight = FontWeight.Bold,
         )
-        TextButton(onClick = onAction) {
+        ExpressiveTextButton(
+            onClick = onAction,
+            colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onBackground),
+        ) {
             Text(
                 text = actionLabel,
                 style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.onBackground,
+                fontWeight = FontWeight.SemiBold,
             )
         }
     }
@@ -341,7 +341,7 @@ private fun EmptyNoticeCard(
     val tennisColors = LocalTennisColors.current
     Surface(
         color = MaterialTheme.colorScheme.surface,
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(24.dp),
         border = BorderStroke(1.dp, tennisColors.cardBorder),
         modifier = Modifier
             .fillMaxWidth()

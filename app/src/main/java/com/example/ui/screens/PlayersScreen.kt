@@ -22,11 +22,7 @@ import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Groups
 import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -50,6 +46,8 @@ import com.example.R
 import com.example.data.model.MatchRecord
 import com.example.data.model.Opponent
 import com.example.data.model.TennisAnalytics
+import com.example.ui.components.ExpressiveButton
+import com.example.ui.components.ExpressiveChipButton
 import com.example.ui.components.OpponentListCard
 import com.example.ui.theme.LocalTennisColors
 import com.example.ui.viewmodel.UiState
@@ -107,13 +105,10 @@ fun PlayersScreen(
                     text = stringResource(R.string.players_title),
                     style = MaterialTheme.typography.headlineLarge,
                 )
-                Button(
+                ExpressiveButton(
                     onClick = onCreateOpponentClick,
-                    shape = RoundedCornerShape(14.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = tennisColors.tennisGreen,
-                        contentColor = tennisColors.onTennisGreen,
-                    ),
+                    restingRadius = 20.dp,
+                    pressedRadius = 12.dp,
                     modifier = Modifier.testTag("add_player_button"),
                 ) {
                     Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(18.dp))
@@ -138,7 +133,7 @@ fun PlayersScreen(
                     }
                 },
                 singleLine = true,
-                shape = RoundedCornerShape(16.dp),
+                shape = RoundedCornerShape(18.dp),
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedContainerColor = MaterialTheme.colorScheme.surface,
                     unfocusedContainerColor = MaterialTheme.colorScheme.surface,
@@ -157,23 +152,15 @@ fun PlayersScreen(
                     .padding(horizontal = 20.dp, vertical = 10.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                FilterChip(
+                ExpressiveChipButton(
                     selected = sortMode == PlayersSort.NAME,
                     onClick = { sortMode = PlayersSort.NAME },
-                    label = { Text(stringResource(R.string.players_sort_name)) },
-                    colors = FilterChipDefaults.filterChipColors(
-                        selectedContainerColor = tennisColors.tennisGreen,
-                        selectedLabelColor = tennisColors.onTennisGreen,
-                    ),
+                    label = stringResource(R.string.players_sort_name),
                 )
-                FilterChip(
+                ExpressiveChipButton(
                     selected = sortMode == PlayersSort.MOST_MATCHES,
                     onClick = { sortMode = PlayersSort.MOST_MATCHES },
-                    label = { Text(stringResource(R.string.players_sort_matches)) },
-                    colors = FilterChipDefaults.filterChipColors(
-                        selectedContainerColor = tennisColors.tennisGreen,
-                        selectedLabelColor = tennisColors.onTennisGreen,
-                    ),
+                    label = stringResource(R.string.players_sort_matches),
                 )
             }
 
@@ -200,7 +187,7 @@ fun PlayersScreen(
                         ) {
                             Surface(
                                 color = MaterialTheme.colorScheme.surface,
-                                shape = RoundedCornerShape(22.dp),
+                                shape = RoundedCornerShape(28.dp),
                                 border = BorderStroke(1.dp, tennisColors.cardBorder),
                             ) {
                                 Column(

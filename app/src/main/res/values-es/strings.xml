@@ -74,12 +74,7 @@
     <string name="opponent_first_name">Nombre *</string>
     <string name="opponent_last_name">Apellido (Opcional)</string>
     <string name="opponent_club">Club (Opcional)</string>
-    <string name="opponent_phone">Teléfono (Opcional)</string>
-    <string name="opponent_birth_year">Año de Nacimiento (Opcional)</string>
-    <string name="opponent_playing_profile">Perfil de Juego</string>
-    <string name="opponent_primary_sport">Deporte Principal: Tenis</string>
-    <string name="opponent_dominant_hand">Mano Dominante</string>
-    <string name="opponent_notes_title">Notas Privadas</string>
+    <string name="opponent_notes_title">Notas</string>
     <string name="opponent_notes_hint">ej. Derecha fuerte, revés débil, evitar peloteos cruzados…</string>
     <string name="opponent_save">Guardar Jugador</string>
     <string name="opponent_error_names">El nombre es obligatorio.</string>
@@ -111,6 +106,7 @@
     <string name="match_player_role_teammate">Compañero</string>
     <string name="match_player_role_opp1">Rival 1</string>
     <string name="match_player_role_opp2">Rival 2</string>
+    <string name="match_player_already_selected">Ya asignado (%1$s)</string>
     <string name="match_create_inline">+ Crear</string>
     <string name="match_sets_label">Sets</string>
     <string name="match_set_n">Set %1$d</string>
@@ -119,9 +115,14 @@
     <string name="match_opponent_short">Rival</string>
     <string name="match_add_set">Agregar Set</string>
     <string name="match_remove_set">Quitar set</string>
-    <string name="match_status_auto">Resultado Auto</string>
     <string name="match_status_incomplete">Marcar Incompleto</string>
-    <string name="match_allow_tied_incomplete">Permitir Empate o Incompleto</string>
+    <string name="match_tiebreak_toggle">Definido por Tie-Break</string>
+    <string name="match_tiebreak_won">Ganado por Tie-Break</string>
+    <string name="match_tiebreak_lost">Perdido por Tie-Break</string>
+    <string name="match_tiebreak_badge">Tie-Break</string>
+    <string name="match_tiebreak_badge_short">TB</string>
+    <string name="match_tiebreak_hint">Toca si el partido se ganó o perdió por tie-break</string>
+    <string name="match_tiebreak_disabled_hint">No disponible si el marcador está 6-6, empatado o incompleto</string>
     <string name="match_context_label">Contexto del Partido</string>
     <string name="match_date_label">Fecha</string>
     <string name="match_time_label">Hora de inicio</string>
@@ -136,6 +137,7 @@
     <string name="match_save_cta">Guardar Partido</string>
     <string name="match_validation_opponent">Selecciona un rival para continuar.</string>
     <string name="match_validation_doubles">Selecciona tu compañero y ambos rivales.</string>
+    <string name="match_validation_doubles_duplicate">No puedes seleccionar el mismo jugador más de una vez en dobles.</string>
     <string name="match_validation_sets">Agrega al menos un set con marcador.</string>
 
     <!-- Matches History -->
@@ -149,6 +151,9 @@
     <string name="matches_archive">Archivar</string>
     <string name="matches_restore">Restaurar</string>
     <string name="matches_delete">Eliminar</string>
+    <string name="matches_archive_confirm">¿Deseas archivar \"%1$s\"? Se moverá a la pestaña Archivados.</string>
+    <string name="matches_restore_confirm">¿Deseas restaurar \"%1$s\" a la pestaña Activos?</string>
+    <string name="matches_delete_confirm">¿Deseas eliminar \"%1$s\"? Podrás restaurarlo desde Eliminados recientemente durante 30 días.</string>
 
     <!-- Match Detail -->
     <string name="match_detail_title">Detalle del Partido</string>
@@ -157,7 +162,7 @@
     <string name="match_detail_share">Compartir</string>
     <string name="match_detail_edit">Editar</string>
     <string name="match_detail_delete">Eliminar</string>
-    <string name="match_detail_delete_confirm">¿Eliminar este partido permanentemente?</string>
+    <string name="match_detail_delete_confirm">¿Deseas eliminar este partido? Podrás restaurarlo desde Eliminados recientemente durante 30 días.</string>
 
     <!-- Stats -->
     <string name="stats_title">Estadísticas</string>
@@ -207,11 +212,22 @@
     <string name="profile_recently_deleted">Eliminados recientemente</string>
     <string name="profile_recently_deleted_subtitle">Restaura partidos y jugadores eliminados en los últimos 30 días.</string>
     <string name="profile_privacy_policy">Política de privacidad</string>
-    <string name="profile_privacy_body">TennisScoreSP guarda tu historial de partidos, perfiles de rivales y notas privadas localmente en tu dispositivo. Google Sign-In se usa únicamente para identificar tu cuenta.</string>
     <string name="profile_terms_of_use">Términos de uso</string>
     <string name="profile_terms_body">TennisScoreSP es una herramienta personal para registrar partidos y analizar rendimiento. Tienes control total para restaurar o eliminar tus datos en cualquier momento.</string>
     <string name="profile_support">Soporte</string>
-    <string name="profile_support_body">¿Necesitas ayuda? Puedes restaurar registros desde Eliminados recientemente o administrar tu perfil desde esta pantalla.</string>
+    <string name="profile_section_backup">RESPALDO DE DATOS (JSON)</string>
+    <string name="profile_export_json">Exportar datos (JSON)</string>
+    <string name="profile_export_json_subtitle">Guarda jugadores, partidos y ajustes en un archivo JSON</string>
+    <string name="profile_import_json">Importar datos (JSON)</string>
+    <string name="profile_import_json_subtitle">Restaura tus datos desde un respaldo JSON guardado</string>
+    <string name="backup_import_confirm_title">Importar respaldo JSON</string>
+    <string name="backup_import_confirm_message">Se encontraron %1$d jugadores y %2$d partidos en este archivo. ¿Deseas importarlos a tu cuenta ahora?</string>
+    <string name="backup_export_success">Respaldo exportado (%1$d jugadores, %2$d partidos)</string>
+    <string name="backup_export_error">No se pudo exportar el respaldo JSON.</string>
+    <string name="backup_import_success">Se importaron %1$d jugadores y %2$d partidos</string>
+    <string name="backup_import_error">Archivo JSON inválido o no compatible.</string>
+    <string name="profile_link_open_error">No hay una aplicación disponible para abrir este enlace.</string>
+    <string name="profile_support_subject">Soporte TennisScoreSP</string>
     <string name="profile_version">Versión %1$s</string>
     <string name="profile_save">Guardar preferencias</string>
     <string name="profile_sign_out">Cerrar sesión</string>
@@ -224,8 +240,12 @@
     <string name="recently_deleted_players">Jugadores eliminados</string>
     <string name="recently_deleted_restore">Restaurar</string>
     <string name="recently_deleted_purge">Eliminar definitivamente</string>
+    <string name="recently_deleted_match_purge_confirm">¿Eliminar definitivamente \"%1$s\"? Esta acción no se puede deshacer.</string>
+    <string name="recently_deleted_opponent_purge_confirm">¿Eliminar definitivamente a \"%1$s\"? Esta acción no se puede deshacer.</string>
 
     <!-- Common -->
+    <string name="action_yes">Sí</string>
+    <string name="action_no">No</string>
     <string name="action_cancel">Cancelar</string>
     <string name="action_confirm">Confirmar</string>
     <string name="action_close">Cerrar</string>

@@ -3,6 +3,8 @@ package com.example.ui.viewmodel
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.data.local.BackupExportBundle
+import com.example.data.local.TennisBackupPayload
 import com.example.data.local.TennisRepository
 import com.example.data.model.AdvancedAnalytics
 import com.example.data.model.AppLanguage
@@ -118,6 +120,10 @@ class TennisViewModel(
         }
     }
 
+    fun showStatusMessage(message: String) {
+        _statusBanner.value = message
+    }
+
     fun clearStatusBanner() {
         _statusBanner.value = null
     }
@@ -126,18 +132,12 @@ class TennisViewModel(
         firstName: String,
         lastName: String,
         club: String?,
-        phone: String?,
-        birthYear: Long?,
-        dominantHand: DominantHand,
         notes: String?,
     ): Result<String> {
         val result = repository.createOpponent(
             firstName = firstName,
             lastName = lastName,
             club = club,
-            phone = phone,
-            birthYear = birthYear,
-            dominantHand = dominantHand,
             notes = notes,
         )
         result.onFailure { _statusBanner.value = it.localizedMessage ?: "Failed to save player" }
@@ -149,9 +149,6 @@ class TennisViewModel(
         firstName: String,
         lastName: String,
         club: String?,
-        phone: String?,
-        birthYear: Long?,
-        dominantHand: DominantHand,
         notes: String?,
     ): Result<Unit> {
         val result = repository.updateOpponent(
@@ -159,9 +156,6 @@ class TennisViewModel(
             firstName = firstName,
             lastName = lastName,
             club = club,
-            phone = phone,
-            birthYear = birthYear,
-            dominantHand = dominantHand,
             notes = notes,
         )
         result.onFailure { _statusBanner.value = it.localizedMessage ?: "Failed to update player" }
@@ -188,6 +182,7 @@ class TennisViewModel(
         durationMinutes: Long,
         location: String?,
         result: MatchResult,
+        decidedByTieBreak: Boolean,
         sets: List<MatchSetItem>,
         notes: String?,
         rating: Long?,
@@ -206,6 +201,7 @@ class TennisViewModel(
             durationMinutes = durationMinutes,
             location = location,
             result = result,
+            decidedByTieBreak = decidedByTieBreak,
             sets = sets,
             notes = notes,
             rating = rating,
@@ -229,6 +225,7 @@ class TennisViewModel(
         durationMinutes: Long,
         location: String?,
         result: MatchResult,
+        decidedByTieBreak: Boolean,
         sets: List<MatchSetItem>,
         notes: String?,
         rating: Long?,
@@ -248,6 +245,7 @@ class TennisViewModel(
             durationMinutes = durationMinutes,
             location = location,
             result = result,
+            decidedByTieBreak = decidedByTieBreak,
             sets = sets,
             notes = notes,
             rating = rating,
@@ -322,6 +320,32 @@ class TennisViewModel(
             theme = theme,
         )
         res.onFailure { _statusBanner.value = it.localizedMessage ?: "Failed to save profile" }
+        return res
+    }
+
+    suspend fun exportBackupJson(defaultSurface: CourtSurface): Result<BackupExportBundle> {
+        val res = repository.exportBackupJson(defaultSurface)
+        res.onFailure { _statusBanner.value = it.localizedMessage ?: "Failed to export backup" }
+        return res
+    }
+
+    fun parseBackupJson(rawJson: String): Result<TennisBackupPayload> {
+        val res = repository.parseBackupJson(rawJson)
+        res.onFailure { _statusBanner.value = it.localizedMessage ?: "Invalid backup file" }
+        return res
+    }
+
+    suspend fun importBackupPayload(payload: TennisBackupPayload): Result<Unit> {
+        val res = repository.importBackupPayload(payload)
+        res.onSuccess {
+            payload.userPreferences?.let { prefs ->
+                prefs.theme?.let { prefsStore.setTheme(it) }
+                prefs.language?.let { prefsStore.setLanguage(it) }
+                prefs.defaultSurface?.let { prefsStore.setDefaultSurface(it) }
+            }
+        }.onFailure {
+            _statusBanner.value = it.localizedMessage ?: "Failed to import backup"
+        }
         return res
     }
 

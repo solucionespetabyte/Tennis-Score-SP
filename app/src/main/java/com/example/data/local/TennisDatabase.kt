@@ -5,7 +5,6 @@ import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.TypeConverters
-
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 
@@ -15,7 +14,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         OpponentEntity::class,
         MatchEntity::class,
     ],
-    version = 2,
+    version = 4,
     exportSchema = false,
 )
 @TypeConverters(MatchSetTypeConverter::class)
@@ -33,6 +32,72 @@ abstract class TennisDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS opponents_new (
+                        id TEXT NOT NULL PRIMARY KEY,
+                        userId TEXT NOT NULL,
+                        firstName TEXT NOT NULL,
+                        lastName TEXT NOT NULL,
+                        club TEXT,
+                        phone TEXT,
+                        notes TEXT,
+                        deletedAtMillis INTEGER,
+                        createdAtMillis INTEGER NOT NULL,
+                        updatedAtMillis INTEGER NOT NULL
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    """
+                    INSERT INTO opponents_new (
+                        id, userId, firstName, lastName, club, phone, notes, deletedAtMillis, createdAtMillis, updatedAtMillis
+                    )
+                    SELECT id, userId, firstName, lastName, club, phone, notes, deletedAtMillis, createdAtMillis, updatedAtMillis
+                    FROM opponents
+                    """.trimIndent()
+                )
+                db.execSQL("DROP TABLE opponents")
+                db.execSQL("ALTER TABLE opponents_new RENAME TO opponents")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_opponents_userId ON opponents (userId)")
+                db.execSQL("ALTER TABLE matches ADD COLUMN decidedByTieBreak INTEGER NOT NULL DEFAULT 0")
+            }
+        }
+
+        internal val MIGRATION_3_4 = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS opponents_new (
+                        id TEXT NOT NULL PRIMARY KEY,
+                        userId TEXT NOT NULL,
+                        firstName TEXT NOT NULL,
+                        lastName TEXT NOT NULL,
+                        club TEXT,
+                        notes TEXT,
+                        deletedAtMillis INTEGER,
+                        createdAtMillis INTEGER NOT NULL,
+                        updatedAtMillis INTEGER NOT NULL
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    """
+                    INSERT INTO opponents_new (
+                        id, userId, firstName, lastName, club, notes, deletedAtMillis, createdAtMillis, updatedAtMillis
+                    )
+                    SELECT id, userId, firstName, lastName, club, notes, deletedAtMillis, createdAtMillis, updatedAtMillis
+                    FROM opponents
+                    """.trimIndent()
+                )
+                db.execSQL("DROP TABLE opponents")
+                db.execSQL("ALTER TABLE opponents_new RENAME TO opponents")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_opponents_userId ON opponents (userId)")
+            }
+        }
+
         fun getInstance(context: Context): TennisDatabase {
             return INSTANCE ?: synchronized(this) {
                 INSTANCE ?: Room.databaseBuilder(
@@ -40,7 +105,7 @@ abstract class TennisDatabase : RoomDatabase() {
                     TennisDatabase::class.java,
                     "tennis_score_sp.db",
                 )
-                    .addMigrations(MIGRATION_1_2)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
                     .build()
                     .also { INSTANCE = it }
             }

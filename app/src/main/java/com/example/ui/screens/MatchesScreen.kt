@@ -1,7 +1,11 @@
 package com.example.ui.screens
 
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -9,6 +13,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -24,19 +29,15 @@ import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.SportsTennis
 import androidx.compose.material.icons.rounded.Unarchive
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Tab
-import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -46,6 +47,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -55,13 +58,20 @@ import com.example.data.model.CourtSurface
 import com.example.data.model.MatchFormat
 import com.example.data.model.MatchRecord
 import com.example.data.model.MatchResult
+import com.example.ui.components.ExpressiveChipButton
+import com.example.ui.components.ExpressiveConfirmDialog
+import com.example.ui.components.ExpressiveTextButton
 import com.example.ui.components.MatchSummaryCard
+import com.example.ui.components.expressiveEffectSpring
+import com.example.ui.components.expressivePress
+import com.example.ui.components.rememberExpressiveShape
 import com.example.ui.theme.LocalTennisColors
 import com.example.ui.viewmodel.UiState
 import kotlinx.coroutines.launch
 
 private enum class DateRangeFilter { ALL, DAYS_7, DAYS_30 }
 private enum class MatchesSort { NEWEST, OLDEST, DURATION }
+private enum class PendingMatchAction { ARCHIVE, UNARCHIVE, DELETE }
 
 @Composable
 fun MatchesScreen(
@@ -81,6 +91,7 @@ fun MatchesScreen(
     var formatFilter by rememberSaveable { mutableStateOf<MatchFormat?>(null) }
     var dateRange by rememberSaveable { mutableStateOf(DateRangeFilter.ALL) }
     var sortMode by rememberSaveable { mutableStateOf(MatchesSort.NEWEST) }
+    var pendingMatchAction by remember { mutableStateOf<Pair<MatchRecord, PendingMatchAction>?>(null) }
 
     val allMatches = (matchesState as? UiState.Success)?.data ?: emptyList()
     val filtered = remember(allMatches, query, showArchived, surfaceFilter, resultFilter, formatFilter, dateRange, sortMode) {
@@ -135,7 +146,7 @@ fun MatchesScreen(
                     text = stringResource(R.string.matches_title),
                     style = MaterialTheme.typography.headlineLarge,
                 )
-                TextButton(
+                ExpressiveTextButton(
                     onClick = {
                         sortMode = when (sortMode) {
                             MatchesSort.NEWEST -> MatchesSort.OLDEST
@@ -143,7 +154,7 @@ fun MatchesScreen(
                             MatchesSort.DURATION -> MatchesSort.NEWEST
                         }
                     },
-                    colors = androidx.compose.material3.ButtonDefaults.textButtonColors(
+                    colors = ButtonDefaults.textButtonColors(
                         contentColor = MaterialTheme.colorScheme.onBackground,
                     ),
                 ) {
@@ -158,26 +169,67 @@ fun MatchesScreen(
                 }
             }
 
-            TabRow(
-                selectedTabIndex = if (showArchived) 1 else 0,
-                containerColor = MaterialTheme.colorScheme.background,
-                contentColor = MaterialTheme.colorScheme.onBackground,
-                modifier = Modifier.padding(horizontal = 20.dp),
+            // Expressive Pill Segmented Tabs (Active / Archived)
+            Surface(
+                color = MaterialTheme.colorScheme.surfaceVariant,
+                shape = RoundedCornerShape(20.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp),
             ) {
-                Tab(
-                    selected = !showArchived,
-                    onClick = { showArchived = false },
-                    selectedContentColor = MaterialTheme.colorScheme.onBackground,
-                    unselectedContentColor = tennisColors.textMuted,
-                    text = { Text(stringResource(R.string.matches_tab_active)) },
-                )
-                Tab(
-                    selected = showArchived,
-                    onClick = { showArchived = true },
-                    selectedContentColor = MaterialTheme.colorScheme.onBackground,
-                    unselectedContentColor = tennisColors.textMuted,
-                    text = { Text(stringResource(R.string.matches_tab_archived)) },
-                )
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    listOf(
+                        false to stringResource(R.string.matches_tab_active),
+                        true to stringResource(R.string.matches_tab_archived),
+                    ).forEach { (archivedTab, label) ->
+                        val isSelected = showArchived == archivedTab
+                        val tabInteraction = remember { MutableInteractionSource() }
+                        val tabPressed by tabInteraction.collectIsPressedAsState()
+                        val tabShape = rememberExpressiveShape(
+                            pressed = tabPressed,
+                            selected = isSelected,
+                            restingRadius = 16.dp,
+                            selectedRadius = 14.dp,
+                            pressedRadius = 10.dp,
+                        )
+                        val tabBg by animateColorAsState(
+                            targetValue = if (isSelected) tennisColors.tennisGreen else Color.Transparent,
+                            animationSpec = expressiveEffectSpring(),
+                            label = "matches_tab_bg",
+                        )
+                        val tabFg by animateColorAsState(
+                            targetValue = if (isSelected) tennisColors.onTennisGreen else tennisColors.textMuted,
+                            animationSpec = expressiveEffectSpring(),
+                            label = "matches_tab_fg",
+                        )
+                        Surface(
+                            color = tabBg,
+                            shape = tabShape,
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(42.dp)
+                                .expressivePress(tabInteraction, pressedScale = 0.96f)
+                                .clip(tabShape)
+                                .clickable(interactionSource = tabInteraction, indication = null) {
+                                    showArchived = archivedTab
+                                },
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Text(
+                                    text = label,
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                    color = tabFg,
+                                )
+                            }
+                        }
+                    }
+                }
             }
 
             OutlinedTextField(
@@ -193,7 +245,7 @@ fun MatchesScreen(
                     }
                 },
                 singleLine = true,
-                shape = RoundedCornerShape(16.dp),
+                shape = RoundedCornerShape(18.dp),
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedContainerColor = MaterialTheme.colorScheme.surface,
                     unfocusedContainerColor = MaterialTheme.colorScheme.surface,
@@ -214,7 +266,7 @@ fun MatchesScreen(
                     .padding(horizontal = 20.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                FilterChip(
+                ExpressiveChipButton(
                     selected = surfaceFilter == null && resultFilter == null && formatFilter == null && dateRange == DateRangeFilter.ALL,
                     onClick = {
                         surfaceFilter = null
@@ -222,11 +274,7 @@ fun MatchesScreen(
                         formatFilter = null
                         dateRange = DateRangeFilter.ALL
                     },
-                    label = { Text(stringResource(R.string.matches_filter_all)) },
-                    colors = FilterChipDefaults.filterChipColors(
-                        selectedContainerColor = tennisColors.tennisGreen,
-                        selectedLabelColor = tennisColors.onTennisGreen,
-                    ),
+                    label = stringResource(R.string.matches_filter_all),
                 )
                 CourtSurface.entries.forEach { s ->
                     val label = when (s) {
@@ -235,14 +283,10 @@ fun MatchesScreen(
                         CourtSurface.GRASS -> stringResource(R.string.surface_grass)
                         CourtSurface.OTHER -> stringResource(R.string.surface_other)
                     }
-                    FilterChip(
+                    ExpressiveChipButton(
                         selected = surfaceFilter == s,
                         onClick = { surfaceFilter = if (surfaceFilter == s) null else s },
-                        label = { Text(label) },
-                        colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = tennisColors.tennisGreen,
-                            selectedLabelColor = tennisColors.onTennisGreen,
-                        ),
+                        label = label,
                     )
                 }
                 MatchResult.entries.forEach { r ->
@@ -252,45 +296,29 @@ fun MatchesScreen(
                         MatchResult.TIED -> stringResource(R.string.result_tied)
                         MatchResult.INCOMPLETE -> stringResource(R.string.result_incomplete)
                     }
-                    FilterChip(
+                    ExpressiveChipButton(
                         selected = resultFilter == r,
                         onClick = { resultFilter = if (resultFilter == r) null else r },
-                        label = { Text(label) },
-                        colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = tennisColors.tennisGreen,
-                            selectedLabelColor = tennisColors.onTennisGreen,
-                        ),
+                        label = label,
                     )
                 }
                 MatchFormat.entries.forEach { f ->
                     val label = if (f == MatchFormat.SINGLES) stringResource(R.string.format_singles) else stringResource(R.string.format_doubles)
-                    FilterChip(
+                    ExpressiveChipButton(
                         selected = formatFilter == f,
                         onClick = { formatFilter = if (formatFilter == f) null else f },
-                        label = { Text(label) },
-                        colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = tennisColors.tennisGreen,
-                            selectedLabelColor = tennisColors.onTennisGreen,
-                        ),
+                        label = label,
                     )
                 }
-                FilterChip(
+                ExpressiveChipButton(
                     selected = dateRange == DateRangeFilter.DAYS_7,
                     onClick = { dateRange = if (dateRange == DateRangeFilter.DAYS_7) DateRangeFilter.ALL else DateRangeFilter.DAYS_7 },
-                    label = { Text("7d") },
-                    colors = FilterChipDefaults.filterChipColors(
-                        selectedContainerColor = tennisColors.tennisGreen,
-                        selectedLabelColor = tennisColors.onTennisGreen,
-                    ),
+                    label = "7d",
                 )
-                FilterChip(
+                ExpressiveChipButton(
                     selected = dateRange == DateRangeFilter.DAYS_30,
                     onClick = { dateRange = if (dateRange == DateRangeFilter.DAYS_30) DateRangeFilter.ALL else DateRangeFilter.DAYS_30 },
-                    label = { Text("30d") },
-                    colors = FilterChipDefaults.filterChipColors(
-                        selectedContainerColor = tennisColors.tennisGreen,
-                        selectedLabelColor = tennisColors.onTennisGreen,
-                    ),
+                    label = "30d",
                 )
             }
 
@@ -315,7 +343,7 @@ fun MatchesScreen(
                         ) {
                             Surface(
                                 color = MaterialTheme.colorScheme.surface,
-                                shape = RoundedCornerShape(22.dp),
+                                shape = RoundedCornerShape(28.dp),
                                 border = BorderStroke(1.dp, tennisColors.cardBorder),
                             ) {
                                 Column(
@@ -359,11 +387,18 @@ fun MatchesScreen(
                                         modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
                                         horizontalArrangement = Arrangement.End,
                                     ) {
-                                        TextButton(
-                                            onClick = { onSetArchived(match.id, !match.archived) },
-                                            colors = androidx.compose.material3.ButtonDefaults.textButtonColors(
+                                        ExpressiveTextButton(
+                                            onClick = {
+                                                pendingMatchAction = match to if (match.archived) {
+                                                    PendingMatchAction.UNARCHIVE
+                                                } else {
+                                                    PendingMatchAction.ARCHIVE
+                                                }
+                                            },
+                                            colors = ButtonDefaults.textButtonColors(
                                                 contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
                                             ),
+                                            modifier = Modifier.testTag("match_archive_button_${match.id}"),
                                         ) {
                                             Icon(
                                                 imageVector = if (match.archived) Icons.Rounded.Unarchive else Icons.Rounded.Archive,
@@ -379,10 +414,14 @@ fun MatchesScreen(
                                                 modifier = Modifier.padding(start = 4.dp),
                                             )
                                         }
-                                        TextButton(
+                                        ExpressiveTextButton(
                                             onClick = {
-                                                scope.launch { onDeleteMatch(match.id) }
+                                                pendingMatchAction = match to PendingMatchAction.DELETE
                                             },
+                                            colors = ButtonDefaults.textButtonColors(
+                                                contentColor = tennisColors.warning,
+                                            ),
+                                            modifier = Modifier.testTag("match_delete_button_${match.id}"),
                                         ) {
                                             Icon(
                                                 imageVector = Icons.Rounded.DeleteOutline,
@@ -404,5 +443,42 @@ fun MatchesScreen(
                 }
             }
         }
+    }
+
+    pendingMatchAction?.let { (match, action) ->
+        val matchTitle = match.displayTitle(userDisplayName)
+        val (title, message, isDestructive) = when (action) {
+            PendingMatchAction.ARCHIVE -> Triple(
+                stringResource(R.string.matches_archive),
+                stringResource(R.string.matches_archive_confirm, matchTitle),
+                false,
+            )
+            PendingMatchAction.UNARCHIVE -> Triple(
+                stringResource(R.string.matches_restore),
+                stringResource(R.string.matches_restore_confirm, matchTitle),
+                false,
+            )
+            PendingMatchAction.DELETE -> Triple(
+                stringResource(R.string.matches_delete),
+                stringResource(R.string.matches_delete_confirm, matchTitle),
+                true,
+            )
+        }
+        ExpressiveConfirmDialog(
+            title = title,
+            message = message,
+            confirmLabel = stringResource(R.string.action_yes),
+            dismissLabel = stringResource(R.string.action_no),
+            isDestructive = isDestructive,
+            onConfirm = {
+                pendingMatchAction = null
+                when (action) {
+                    PendingMatchAction.ARCHIVE -> onSetArchived(match.id, true)
+                    PendingMatchAction.UNARCHIVE -> onSetArchived(match.id, false)
+                    PendingMatchAction.DELETE -> scope.launch { onDeleteMatch(match.id) }
+                }
+            },
+            onDismiss = { pendingMatchAction = null },
+        )
     }
 }

@@ -5,6 +5,8 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -28,6 +30,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -42,6 +45,8 @@ import com.example.data.model.MatchResult
 import com.example.data.model.PeriodActivity
 import com.example.data.model.SurfacePerformance
 import com.example.ui.components.WinRateCircularChart
+import com.example.ui.components.expressivePress
+import com.example.ui.components.rememberExpressiveShape
 import com.example.ui.theme.LocalTennisColors
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -75,7 +80,7 @@ fun StatsScreen(
             item {
                 Surface(
                     color = MaterialTheme.colorScheme.surface,
-                    shape = RoundedCornerShape(24.dp),
+                    shape = RoundedCornerShape(28.dp),
                     border = BorderStroke(1.dp, tennisColors.cardBorder),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
@@ -105,7 +110,7 @@ fun StatsScreen(
             item {
                 Surface(
                     color = MaterialTheme.colorScheme.surface,
-                    shape = RoundedCornerShape(24.dp),
+                    shape = RoundedCornerShape(28.dp),
                     border = BorderStroke(1.dp, tennisColors.cardBorder),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
@@ -157,7 +162,7 @@ fun StatsScreen(
             item {
                 Surface(
                     color = MaterialTheme.colorScheme.surface,
-                    shape = RoundedCornerShape(24.dp),
+                    shape = RoundedCornerShape(28.dp),
                     border = BorderStroke(1.dp, tennisColors.cardBorder),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
@@ -181,7 +186,7 @@ fun StatsScreen(
             item {
                 Surface(
                     color = MaterialTheme.colorScheme.surface,
-                    shape = RoundedCornerShape(24.dp),
+                    shape = RoundedCornerShape(28.dp),
                     border = BorderStroke(1.dp, tennisColors.cardBorder),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
@@ -400,13 +405,21 @@ private fun AnalyticsOpponentRow(
     onClick: () -> Unit,
 ) {
     val tennisColors = LocalTennisColors.current
+    val interactionSource = remember { MutableInteractionSource() }
+    val pressed by interactionSource.collectIsPressedAsState()
+    val rowShape = rememberExpressiveShape(
+        pressed = pressed,
+        restingRadius = 18.dp,
+        pressedRadius = 12.dp,
+    )
     Surface(
         color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-        shape = RoundedCornerShape(16.dp),
+        shape = rowShape,
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
-            .clickable(onClick = onClick),
+            .expressivePress(interactionSource, pressedScale = 0.98f)
+            .clip(rowShape)
+            .clickable(interactionSource = interactionSource, indication = null, onClick = onClick),
     ) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(14.dp),
@@ -437,7 +450,7 @@ private fun ActivityBreakdownCard(
 
     Surface(
         color = MaterialTheme.colorScheme.surface,
-        shape = RoundedCornerShape(24.dp),
+        shape = RoundedCornerShape(28.dp),
         border = BorderStroke(1.dp, tennisColors.cardBorder),
         modifier = Modifier.fillMaxWidth(),
     ) {

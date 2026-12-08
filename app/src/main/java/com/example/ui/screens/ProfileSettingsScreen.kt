@@ -1,9 +1,16 @@
 package com.example.ui.screens
 
+import android.content.Intent
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -30,8 +37,9 @@ import androidx.compose.material.icons.automirrored.rounded.Logout
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.Upload
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -39,12 +47,10 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.TopAppBarDefaults
@@ -58,7 +64,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -70,15 +78,31 @@ import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.example.BuildConfig
 import com.example.R
+import com.example.data.local.BackupExportBundle
+import com.example.data.local.TennisBackupPayload
 import com.example.data.model.AppLanguage
 import com.example.data.model.AppTheme
 import com.example.data.model.CourtSurface
 import com.example.data.model.DominantHand
 import com.example.data.model.UserProfile
+import com.example.ui.components.ExpressiveButton
+import com.example.ui.components.ExpressiveConfirmDialog
+import com.example.ui.components.ExpressiveOutlinedButton
+import com.example.ui.components.ExpressiveTextButton
+import com.example.ui.components.expressiveEffectSpring
+import com.example.ui.components.expressivePress
+import com.example.ui.components.rememberExpressiveShape
 import com.example.ui.theme.LocalTennisColors
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
-private enum class AboutModalType { PRIVACY, TERMS, SUPPORT }
+private const val PRIVACY_POLICY_URL = "https://solucionespetabyte.com/privacidad-tennisscoresp"
+private const val SUPPORT_EMAIL = "solucionespetabyte@gmail.com"
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -103,9 +127,16 @@ fun ProfileSettingsScreen(
     ) -> Unit,
     onSignOut: () -> Unit,
     onDeleteAccountAndData: suspend () -> Result<Unit>,
+    onExportBackupJson: suspend () -> Result<BackupExportBundle>,
+    onParseBackupJson: (String) -> Result<TennisBackupPayload>,
+    onImportBackupPayload: suspend (TennisBackupPayload) -> Result<Unit>,
+    onStatusMessage: (String) -> Unit,
 ) {
     val tennisColors = LocalTennisColors.current
+    val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val supportSubject = stringResource(R.string.profile_support_subject)
+    val linkOpenError = stringResource(R.string.profile_link_open_error)
 
     var name by remember(profile) { mutableStateOf(profile?.name?.ifBlank { fallbackName } ?: fallbackName) }
     var age by remember(profile) { mutableStateOf(profile?.age) }
@@ -116,8 +147,60 @@ fun ProfileSettingsScreen(
 
     var showAgeDialog by remember { mutableStateOf(false) }
     var showDeleteAccountConfirm by remember { mutableStateOf(false) }
-    var aboutModal by remember { mutableStateOf<AboutModalType?>(null) }
+    var showTermsDialog by remember { mutableStateOf(false) }
+    var pendingImportPayload by remember { mutableStateOf<TennisBackupPayload?>(null) }
     var isSaving by remember { mutableStateOf(false) }
+    var isBackupBusy by remember { mutableStateOf(false) }
+
+    val exportLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("application/json"),
+    ) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        isBackupBusy = true
+        scope.launch {
+            try {
+                val bundle = onExportBackupJson().getOrThrow()
+                withContext(Dispatchers.IO) {
+                    context.contentResolver.openOutputStream(uri)?.use { stream ->
+                        stream.write(bundle.json.toByteArray(Charsets.UTF_8))
+                    } ?: error("Cannot open output stream")
+                }
+                onStatusMessage(
+                    context.getString(R.string.backup_export_success, bundle.playerCount, bundle.matchCount)
+                )
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                onStatusMessage(context.getString(R.string.backup_export_error))
+            } finally {
+                isBackupBusy = false
+            }
+        }
+    }
+
+    val importLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument(),
+    ) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        isBackupBusy = true
+        scope.launch {
+            try {
+                val rawJson = withContext(Dispatchers.IO) {
+                    context.contentResolver.openInputStream(uri)?.bufferedReader(Charsets.UTF_8)?.use {
+                        it.readText()
+                    } ?: error("Cannot read backup file")
+                }
+                val payload = onParseBackupJson(rawJson).getOrThrow()
+                pendingImportPayload = payload
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                onStatusMessage(context.getString(R.string.backup_import_error))
+            } finally {
+                isBackupBusy = false
+            }
+        }
+    }
 
     val displayEmail = profile?.email?.takeIf { it.isNotBlank() } ?: fallbackEmail
     val initials = remember(name) {
@@ -189,15 +272,15 @@ fun ProfileSettingsScreen(
                         Box(
                             modifier = Modifier
                                 .size(84.dp)
-                                .clip(CircleShape)
-                                .background(Color(0xFF282A24)),
+                                .clip(RoundedCornerShape(28.dp))
+                                .background(tennisColors.tennisGreen),
                             contentAlignment = Alignment.Center,
                         ) {
                             Text(
                                 text = initials,
                                 style = MaterialTheme.typography.headlineLarge,
                                 fontWeight = FontWeight.Bold,
-                                color = tennisColors.tennisGreen,
+                                color = tennisColors.onTennisGreen,
                             )
                         }
                     }
@@ -288,11 +371,15 @@ fun ProfileSettingsScreen(
                 // PROFILE DETAILS
                 SettingsSectionBlock(title = stringResource(R.string.profile_section_details)) {
                     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                        val ageInteraction = remember { MutableInteractionSource() }
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
+                                .expressivePress(ageInteraction, pressedScale = 0.98f)
                                 .clip(RoundedCornerShape(12.dp))
-                                .clickable { showAgeDialog = true }
+                                .clickable(interactionSource = ageInteraction, indication = null) {
+                                    showAgeDialog = true
+                                }
                                 .padding(vertical = 4.dp)
                                 .testTag("profile_age_row"),
                             horizontalArrangement = Arrangement.SpaceBetween,
@@ -405,11 +492,17 @@ fun ProfileSettingsScreen(
 
                 // DATA
                 SettingsSectionBlock(title = stringResource(R.string.profile_section_data)) {
+                    val deletedInteraction = remember { MutableInteractionSource() }
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
+                            .expressivePress(deletedInteraction, pressedScale = 0.98f)
                             .clip(RoundedCornerShape(12.dp))
-                            .clickable(onClick = onOpenRecentlyDeleted)
+                            .clickable(
+                                interactionSource = deletedInteraction,
+                                indication = null,
+                                onClick = onOpenRecentlyDeleted,
+                            )
                             .padding(vertical = 2.dp)
                             .testTag("recently_deleted_row"),
                         verticalArrangement = Arrangement.spacedBy(6.dp),
@@ -463,17 +556,36 @@ fun ProfileSettingsScreen(
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         AboutLinkRow(
                             label = stringResource(R.string.profile_privacy_policy),
-                            onClick = { aboutModal = AboutModalType.PRIVACY },
+                            modifier = Modifier.testTag("privacy_policy_row"),
+                            onClick = {
+                                val intent = Intent(Intent.ACTION_VIEW, Uri.parse(PRIVACY_POLICY_URL))
+                                try {
+                                    context.startActivity(intent)
+                                } catch (_: Exception) {
+                                    onStatusMessage(linkOpenError)
+                                }
+                            },
                         )
                         HorizontalDivider(color = tennisColors.cardBorder)
                         AboutLinkRow(
                             label = stringResource(R.string.profile_terms_of_use),
-                            onClick = { aboutModal = AboutModalType.TERMS },
+                            modifier = Modifier.testTag("terms_of_use_row"),
+                            onClick = { showTermsDialog = true },
                         )
                         HorizontalDivider(color = tennisColors.cardBorder)
                         AboutLinkRow(
                             label = stringResource(R.string.profile_support),
-                            onClick = { aboutModal = AboutModalType.SUPPORT },
+                            modifier = Modifier.testTag("support_row"),
+                            onClick = {
+                                val intent = Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:$SUPPORT_EMAIL")).apply {
+                                    putExtra(Intent.EXTRA_SUBJECT, supportSubject)
+                                }
+                                try {
+                                    context.startActivity(intent)
+                                } catch (_: Exception) {
+                                    onStatusMessage(linkOpenError)
+                                }
+                            },
                         )
                         HorizontalDivider(color = tennisColors.cardBorder)
                         Row(
@@ -495,11 +607,41 @@ fun ProfileSettingsScreen(
                     }
                 }
 
+                // DATA BACKUP (JSON)
+                SettingsSectionBlock(title = stringResource(R.string.profile_section_backup)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        BackupActionRow(
+                            title = stringResource(R.string.profile_export_json),
+                            subtitle = stringResource(R.string.profile_export_json_subtitle),
+                            icon = Icons.Rounded.Upload,
+                            enabled = !isBackupBusy,
+                            modifier = Modifier.testTag("export_json_row"),
+                            onClick = {
+                                val dateStamp = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
+                                exportLauncher.launch("TennisScoreSP_backup_$dateStamp.json")
+                            },
+                        )
+                        HorizontalDivider(color = tennisColors.cardBorder)
+                        BackupActionRow(
+                            title = stringResource(R.string.profile_import_json),
+                            subtitle = stringResource(R.string.profile_import_json_subtitle),
+                            icon = Icons.Rounded.Download,
+                            enabled = !isBackupBusy,
+                            modifier = Modifier.testTag("import_json_row"),
+                            onClick = {
+                                importLauncher.launch(
+                                    arrayOf("application/json", "application/octet-stream", "text/plain", "*/*")
+                                )
+                            },
+                        )
+                    }
+                }
+
                 // Actions
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Button(
+                    ExpressiveButton(
                         onClick = {
-                            if (isSaving) return@Button
+                            if (isSaving) return@ExpressiveButton
                             isSaving = true
                             scope.launch {
                                 val cleanName = name.trim().ifBlank { fallbackName }
@@ -508,11 +650,8 @@ fun ProfileSettingsScreen(
                             }
                         },
                         enabled = !isSaving,
-                        shape = RoundedCornerShape(16.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = tennisColors.tennisGreen,
-                            contentColor = tennisColors.onTennisGreen,
-                        ),
+                        restingRadius = 24.dp,
+                        pressedRadius = 14.dp,
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(54.dp)
@@ -527,9 +666,10 @@ fun ProfileSettingsScreen(
                         )
                     }
 
-                    OutlinedButton(
+                    ExpressiveOutlinedButton(
                         onClick = onSignOut,
-                        shape = RoundedCornerShape(16.dp),
+                        restingRadius = 24.dp,
+                        pressedRadius = 14.dp,
                         border = BorderStroke(1.dp, tennisColors.cardBorder),
                         colors = ButtonDefaults.outlinedButtonColors(
                             containerColor = MaterialTheme.colorScheme.surface,
@@ -553,9 +693,10 @@ fun ProfileSettingsScreen(
                         )
                     }
 
-                    OutlinedButton(
+                    ExpressiveOutlinedButton(
                         onClick = { showDeleteAccountConfirm = true },
-                        shape = RoundedCornerShape(16.dp),
+                        restingRadius = 24.dp,
+                        pressedRadius = 14.dp,
                         border = BorderStroke(1.dp, tennisColors.warning.copy(alpha = 0.4f)),
                         colors = ButtonDefaults.outlinedButtonColors(
                             containerColor = MaterialTheme.colorScheme.surface,
@@ -591,6 +732,7 @@ fun ProfileSettingsScreen(
         var ageInput by remember(age) { mutableStateOf(age?.toString() ?: "") }
         AlertDialog(
             onDismissRequest = { showAgeDialog = false },
+            shape = RoundedCornerShape(28.dp),
             title = { Text(stringResource(R.string.profile_age_optional), fontWeight = FontWeight.Bold) },
             text = {
                 OutlinedTextField(
@@ -604,7 +746,7 @@ fun ProfileSettingsScreen(
                 )
             },
             confirmButton = {
-                TextButton(
+                ExpressiveTextButton(
                     onClick = {
                         age = ageInput.toLongOrNull()?.takeIf { it in 5L..120L }
                         showAgeDialog = false
@@ -615,7 +757,7 @@ fun ProfileSettingsScreen(
                 }
             },
             dismissButton = {
-                TextButton(
+                ExpressiveTextButton(
                     onClick = { showAgeDialog = false },
                     colors = ButtonDefaults.textButtonColors(contentColor = tennisColors.textMuted),
                 ) {
@@ -626,52 +768,70 @@ fun ProfileSettingsScreen(
     }
 
     if (showDeleteAccountConfirm) {
-        AlertDialog(
-            onDismissRequest = { showDeleteAccountConfirm = false },
-            title = { Text(stringResource(R.string.profile_delete_account), fontWeight = FontWeight.Bold) },
-            text = { Text(stringResource(R.string.profile_delete_account_confirm)) },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        showDeleteAccountConfirm = false
-                        scope.launch {
-                            onDeleteAccountAndData().onSuccess { onSignOut() }
-                        }
-                    },
-                    colors = ButtonDefaults.textButtonColors(contentColor = tennisColors.warning),
-                ) {
-                    Text(stringResource(R.string.matches_delete), fontWeight = FontWeight.Bold)
+        ExpressiveConfirmDialog(
+            title = stringResource(R.string.profile_delete_account),
+            message = stringResource(R.string.profile_delete_account_confirm),
+            confirmLabel = stringResource(R.string.action_yes),
+            dismissLabel = stringResource(R.string.action_no),
+            isDestructive = true,
+            onConfirm = {
+                showDeleteAccountConfirm = false
+                scope.launch {
+                    onDeleteAccountAndData().onSuccess { onSignOut() }
                 }
             },
-            dismissButton = {
-                TextButton(
-                    onClick = { showDeleteAccountConfirm = false },
-                    colors = ButtonDefaults.textButtonColors(contentColor = tennisColors.textMuted),
-                ) {
-                    Text(stringResource(R.string.action_cancel))
-                }
-            },
+            onDismiss = { showDeleteAccountConfirm = false },
         )
     }
 
-    aboutModal?.let { modal ->
-        val (titleRes, bodyRes) = when (modal) {
-            AboutModalType.PRIVACY -> R.string.profile_privacy_policy to R.string.profile_privacy_body
-            AboutModalType.TERMS -> R.string.profile_terms_of_use to R.string.profile_terms_body
-            AboutModalType.SUPPORT -> R.string.profile_support to R.string.profile_support_body
-        }
+    if (showTermsDialog) {
         AlertDialog(
-            onDismissRequest = { aboutModal = null },
-            title = { Text(stringResource(titleRes), fontWeight = FontWeight.Bold) },
-            text = { Text(stringResource(bodyRes)) },
+            onDismissRequest = { showTermsDialog = false },
+            shape = RoundedCornerShape(28.dp),
+            title = { Text(stringResource(R.string.profile_terms_of_use), fontWeight = FontWeight.Bold) },
+            text = { Text(stringResource(R.string.profile_terms_body)) },
             confirmButton = {
-                TextButton(
-                    onClick = { aboutModal = null },
+                ExpressiveTextButton(
+                    onClick = { showTermsDialog = false },
                     colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSurface),
                 ) {
                     Text(stringResource(R.string.action_close), fontWeight = FontWeight.Bold)
                 }
             },
+        )
+    }
+
+    pendingImportPayload?.let { payload ->
+        ExpressiveConfirmDialog(
+            title = stringResource(R.string.backup_import_confirm_title),
+            message = stringResource(
+                R.string.backup_import_confirm_message,
+                payload.opponents.size,
+                payload.matches.size,
+            ),
+            confirmLabel = stringResource(R.string.action_yes),
+            dismissLabel = stringResource(R.string.action_no),
+            isDestructive = false,
+            onConfirm = {
+                pendingImportPayload = null
+                isBackupBusy = true
+                scope.launch {
+                    try {
+                        onImportBackupPayload(payload).onSuccess {
+                            onStatusMessage(
+                                context.getString(
+                                    R.string.backup_import_success,
+                                    payload.opponents.size,
+                                    payload.matches.size,
+                                )
+                            )
+                        }
+                    } finally {
+                        isBackupBusy = false
+                    }
+                }
+            },
+            onDismiss = { pendingImportPayload = null },
         )
     }
 }
@@ -693,7 +853,7 @@ private fun SettingsSectionBlock(
         )
         Surface(
             color = MaterialTheme.colorScheme.surface,
-            shape = RoundedCornerShape(20.dp),
+            shape = RoundedCornerShape(26.dp),
             border = BorderStroke(1.dp, tennisColors.cardBorder),
             modifier = Modifier.fillMaxWidth(),
         ) {
@@ -715,7 +875,7 @@ private fun <T> SettingsSegmentedBar(
     val tennisColors = LocalTennisColors.current
     Surface(
         color = MaterialTheme.colorScheme.surfaceVariant,
-        shape = RoundedCornerShape(14.dp),
+        shape = RoundedCornerShape(18.dp),
         modifier = Modifier.fillMaxWidth(),
     ) {
         Row(
@@ -724,21 +884,43 @@ private fun <T> SettingsSegmentedBar(
         ) {
             options.forEach { option ->
                 val isSelected = option == selected
+                val segInteraction = remember { MutableInteractionSource() }
+                val segPressed by segInteraction.collectIsPressedAsState()
+                val segShape = rememberExpressiveShape(
+                    pressed = segPressed,
+                    selected = isSelected,
+                    restingRadius = 14.dp,
+                    selectedRadius = 12.dp,
+                    pressedRadius = 9.dp,
+                )
+                val segBg by animateColorAsState(
+                    targetValue = if (isSelected) MaterialTheme.colorScheme.primary else Color.Transparent,
+                    animationSpec = expressiveEffectSpring(),
+                    label = "seg_bg",
+                )
+                val segFg by animateColorAsState(
+                    targetValue = if (isSelected) MaterialTheme.colorScheme.onPrimary else tennisColors.textMuted,
+                    animationSpec = expressiveEffectSpring(),
+                    label = "seg_fg",
+                )
                 Surface(
-                    color = if (isSelected) MaterialTheme.colorScheme.primary else Color.Transparent,
-                    shape = RoundedCornerShape(10.dp),
+                    color = segBg,
+                    shape = segShape,
                     modifier = Modifier
                         .weight(1f)
                         .height(40.dp)
-                        .clip(RoundedCornerShape(10.dp))
-                        .clickable { onSelect(option) },
+                        .expressivePress(segInteraction, pressedScale = 0.95f)
+                        .clip(segShape)
+                        .clickable(interactionSource = segInteraction, indication = null) {
+                            onSelect(option)
+                        },
                 ) {
                     Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 6.dp)) {
                         Text(
                             text = labelFor(option),
                             style = MaterialTheme.typography.labelLarge,
                             fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                            color = if (isSelected) MaterialTheme.colorScheme.onPrimary else tennisColors.textMuted,
+                            color = segFg,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
@@ -752,14 +934,17 @@ private fun <T> SettingsSegmentedBar(
 @Composable
 private fun AboutLinkRow(
     label: String,
+    modifier: Modifier = Modifier,
     onClick: () -> Unit,
 ) {
     val tennisColors = LocalTennisColors.current
+    val interactionSource = remember { MutableInteractionSource() }
     Row(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
+            .expressivePress(interactionSource, pressedScale = 0.98f)
             .clip(RoundedCornerShape(10.dp))
-            .clickable(onClick = onClick)
+            .clickable(interactionSource = interactionSource, indication = null, onClick = onClick)
             .padding(vertical = 4.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
@@ -775,6 +960,74 @@ private fun AboutLinkRow(
             contentDescription = null,
             tint = tennisColors.textMuted,
             modifier = Modifier.size(18.dp),
+        )
+    }
+}
+
+@Composable
+private fun BackupActionRow(
+    title: String,
+    subtitle: String,
+    icon: ImageVector,
+    enabled: Boolean,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit,
+) {
+    val tennisColors = LocalTennisColors.current
+    val interactionSource = remember { MutableInteractionSource() }
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .expressivePress(interactionSource, pressedScale = 0.98f)
+            .clip(RoundedCornerShape(12.dp))
+            .clickable(
+                enabled = enabled,
+                interactionSource = interactionSource,
+                indication = null,
+                onClick = onClick,
+            )
+            .padding(vertical = 4.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Row(
+            modifier = Modifier.weight(1f),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Surface(
+                color = MaterialTheme.colorScheme.surfaceVariant,
+                shape = RoundedCornerShape(12.dp),
+                modifier = Modifier.size(40.dp),
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
+            }
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = tennisColors.textMuted,
+                )
+            }
+        }
+        Spacer(modifier = Modifier.width(8.dp))
+        Icon(
+            imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+            contentDescription = null,
+            tint = tennisColors.textMuted,
         )
     }
 }

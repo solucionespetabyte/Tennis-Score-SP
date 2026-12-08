@@ -5,6 +5,8 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -26,19 +28,15 @@ import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.LocationOn
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Share
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -57,14 +55,18 @@ import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.data.model.MatchFormat
 import com.example.data.model.MatchRecord
+import com.example.ui.components.ExpressiveButton
+import com.example.ui.components.ExpressiveConfirmDialog
+import com.example.ui.components.ExpressiveOutlinedButton
 import com.example.ui.components.ResultBadge
 import com.example.ui.components.SurfaceBadge
+import com.example.ui.components.TieBreakBadge
 import com.example.ui.components.formatMatchDateTime
 import com.example.ui.components.ratingEmoji
 import com.example.ui.theme.LocalTennisColors
 import kotlinx.coroutines.launch
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun MatchDetailScreen(
     match: MatchRecord?,
@@ -96,8 +98,9 @@ fun MatchDetailScreen(
                                 } else {
                                     "$userDisplayName vs ${match.opponentName}"
                                 }
+                                val tbText = if (match.decidedByTieBreak) " (Tie-Break)" else ""
                                 val shareText = buildString {
-                                    appendLine("TennisScoreSP · ${match.resultEnum.name}")
+                                    appendLine("TennisScoreSP · ${match.resultEnum.name}$tbText")
                                     appendLine(titleLine)
                                     appendLine("Score: ${match.scoreSummary}")
                                     appendLine("Surface: ${match.surfaceEnum.name} · ${match.durationMinutes} min · ${formatMatchDateTime(match.matchDateMillis)}")
@@ -146,7 +149,7 @@ fun MatchDetailScreen(
                 item {
                     Surface(
                         color = MaterialTheme.colorScheme.surface,
-                        shape = RoundedCornerShape(24.dp),
+                        shape = RoundedCornerShape(28.dp),
                         border = BorderStroke(1.dp, tennisColors.cardBorder),
                         modifier = Modifier.fillMaxWidth(),
                     ) {
@@ -159,9 +162,15 @@ fun MatchDetailScreen(
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
-                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                FlowRow(
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                                ) {
                                     ResultBadge(match.resultEnum)
                                     SurfaceBadge(match.surfaceEnum)
+                                    if (match.decidedByTieBreak) {
+                                        TieBreakBadge(compact = false)
+                                    }
                                 }
                                 if (match.rating != null) {
                                     Text(
@@ -216,7 +225,7 @@ fun MatchDetailScreen(
                 item {
                     Surface(
                         color = MaterialTheme.colorScheme.surface,
-                        shape = RoundedCornerShape(24.dp),
+                        shape = RoundedCornerShape(28.dp),
                         border = BorderStroke(1.dp, tennisColors.cardBorder),
                         modifier = Modifier.fillMaxWidth(),
                     ) {
@@ -272,7 +281,7 @@ fun MatchDetailScreen(
                     item {
                         Surface(
                             color = MaterialTheme.colorScheme.surface,
-                            shape = RoundedCornerShape(24.dp),
+                            shape = RoundedCornerShape(28.dp),
                             border = BorderStroke(1.dp, tennisColors.cardBorder),
                             modifier = Modifier.fillMaxWidth(),
                         ) {
@@ -300,30 +309,28 @@ fun MatchDetailScreen(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
-                        Button(
+                        ExpressiveButton(
                             onClick = onEdit,
-                            shape = RoundedCornerShape(16.dp),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = tennisColors.tennisGreen,
-                                contentColor = tennisColors.onTennisGreen,
-                            ),
+                            restingRadius = 24.dp,
+                            pressedRadius = 14.dp,
                             modifier = Modifier
                                 .weight(1f)
-                                .height(52.dp)
+                                .height(54.dp)
                                 .testTag("match_edit_button"),
                         ) {
                             Icon(Icons.Rounded.Edit, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(stringResource(R.string.match_detail_edit), fontWeight = FontWeight.Bold)
                         }
-                        OutlinedButton(
+                        ExpressiveOutlinedButton(
                             onClick = { showDeleteConfirm = true },
-                            shape = RoundedCornerShape(16.dp),
+                            restingRadius = 24.dp,
+                            pressedRadius = 14.dp,
                             border = BorderStroke(1.dp, tennisColors.warning.copy(alpha = 0.5f)),
                             colors = ButtonDefaults.outlinedButtonColors(contentColor = tennisColors.warning),
                             modifier = Modifier
                                 .weight(1f)
-                                .height(52.dp)
+                                .height(54.dp)
                                 .testTag("match_delete_button"),
                         ) {
                             Icon(Icons.Rounded.DeleteOutline, contentDescription = null, modifier = Modifier.size(18.dp))
@@ -337,29 +344,17 @@ fun MatchDetailScreen(
     }
 
     if (showDeleteConfirm) {
-        AlertDialog(
-            onDismissRequest = { showDeleteConfirm = false },
-            title = { Text(stringResource(R.string.match_detail_delete), fontWeight = FontWeight.Bold) },
-            text = { Text(stringResource(R.string.match_detail_delete_confirm)) },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        showDeleteConfirm = false
-                        scope.launch { onDelete().onSuccess { onBack() } }
-                    },
-                    colors = ButtonDefaults.textButtonColors(contentColor = tennisColors.warning),
-                ) {
-                    Text(stringResource(R.string.match_detail_delete), fontWeight = FontWeight.Bold)
-                }
+        ExpressiveConfirmDialog(
+            title = stringResource(R.string.match_detail_delete),
+            message = stringResource(R.string.match_detail_delete_confirm),
+            confirmLabel = stringResource(R.string.action_yes),
+            dismissLabel = stringResource(R.string.action_no),
+            isDestructive = true,
+            onConfirm = {
+                showDeleteConfirm = false
+                scope.launch { onDelete().onSuccess { onBack() } }
             },
-            dismissButton = {
-                TextButton(
-                    onClick = { showDeleteConfirm = false },
-                    colors = ButtonDefaults.textButtonColors(contentColor = tennisColors.textMuted),
-                ) {
-                    Text(stringResource(R.string.action_cancel))
-                }
-            },
+            onDismiss = { showDeleteConfirm = false },
         )
     }
 }

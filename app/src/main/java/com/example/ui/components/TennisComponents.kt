@@ -1,5 +1,7 @@
 package com.example.ui.components
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
@@ -8,11 +10,11 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -33,6 +35,7 @@ import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.SportsTennis
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.BarChart
+import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.Groups
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.SportsTennis
@@ -43,6 +46,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -78,6 +82,7 @@ fun TennisTopHeader(
     onAvatarClick: () -> Unit,
 ) {
     val tennisColors = LocalTennisColors.current
+    val avatarInteraction = remember { MutableInteractionSource() }
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -95,8 +100,8 @@ fun TennisTopHeader(
                 contentDescription = stringResource(R.string.app_name),
                 contentScale = ContentScale.Crop,
                 modifier = Modifier
-                    .size(38.dp)
-                    .clip(RoundedCornerShape(11.dp)),
+                    .size(40.dp)
+                    .clip(RoundedCornerShape(13.dp)),
             )
             Text(
                 text = stringResource(R.string.app_name),
@@ -137,8 +142,9 @@ fun TennisTopHeader(
                 modifier = Modifier
                     .minimumInteractiveComponentSize()
                     .size(44.dp)
+                    .expressivePress(avatarInteraction, pressedScale = 0.92f)
                     .clip(CircleShape)
-                    .clickable(onClick = onAvatarClick)
+                    .clickable(interactionSource = avatarInteraction, indication = null, onClick = onAvatarClick)
                     .testTag("profile_avatar_button"),
                 contentAlignment = Alignment.Center,
             ) {
@@ -157,14 +163,14 @@ fun TennisTopHeader(
                         modifier = Modifier
                             .size(40.dp)
                             .clip(CircleShape)
-                            .background(MaterialTheme.colorScheme.secondary),
+                            .background(tennisColors.tennisGreen),
                         contentAlignment = Alignment.Center,
                     ) {
                         Text(
                             text = userName.trim().firstOrNull()?.uppercaseChar()?.toString() ?: "T",
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold,
-                            color = tennisColors.tennisGreen,
+                            color = tennisColors.onTennisGreen,
                         )
                     }
                 }
@@ -187,15 +193,16 @@ fun TennisTopHeader(
 @Composable
 fun WinRateCircularChart(
     winRatePercent: Int,
-    size: Dp = 104.dp,
-    strokeWidth: Dp = 11.dp,
+    size: Dp = 108.dp,
+    strokeWidth: Dp = 12.dp,
 ) {
     val tennisColors = LocalTennisColors.current
-    val trackColor = MaterialTheme.colorScheme.surfaceVariant
+    val lossTrackColor = tennisColors.racingRed
+    val winColor = tennisColors.jasmineGreen
     val sweepTarget = (winRatePercent.coerceIn(0, 100) / 100f) * 360f
     val animatedSweep by animateFloatAsState(
         targetValue = sweepTarget,
-        animationSpec = tween(durationMillis = 650),
+        animationSpec = tween(durationMillis = 700),
         label = "win_rate_sweep",
     )
 
@@ -206,19 +213,22 @@ fun WinRateCircularChart(
         Canvas(modifier = Modifier.fillMaxSize()) {
             val strokePx = strokeWidth.toPx()
             drawArc(
-                color = trackColor,
+                color = lossTrackColor,
                 startAngle = -90f,
                 sweepAngle = 360f,
                 useCenter = false,
-                style = Stroke(width = strokePx, cap = StrokeCap.Round),
+                style = Stroke(width = strokePx, cap = StrokeCap.Butt),
             )
             if (animatedSweep > 0f) {
                 drawArc(
-                    color = tennisColors.tennisGreen,
+                    color = winColor,
                     startAngle = -90f,
                     sweepAngle = animatedSweep,
                     useCenter = false,
-                    style = Stroke(width = strokePx, cap = StrokeCap.Round),
+                    style = Stroke(
+                        width = strokePx,
+                        cap = if (animatedSweep >= 359.5f) StrokeCap.Butt else StrokeCap.Round,
+                    ),
                 )
             }
         }
@@ -255,6 +265,43 @@ fun ResultBadge(result: MatchResult) {
             color = fg,
             modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
         )
+    }
+}
+
+@Composable
+fun TieBreakBadge(
+    compact: Boolean = true,
+    modifier: Modifier = Modifier,
+) {
+    val tennisColors = LocalTennisColors.current
+    Surface(
+        color = tennisColors.tennisGreenSoft,
+        shape = CircleShape,
+        border = BorderStroke(1.dp, tennisColors.tennisGreen.copy(alpha = 0.65f)),
+        modifier = modifier.testTag("tie_break_badge"),
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(3.dp),
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.Bolt,
+                contentDescription = stringResource(R.string.match_tiebreak_badge),
+                tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                modifier = Modifier.size(13.dp),
+            )
+            Text(
+                text = if (compact) {
+                    stringResource(R.string.match_tiebreak_badge_short)
+                } else {
+                    stringResource(R.string.match_tiebreak_badge)
+                },
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onPrimaryContainer,
+            )
+        }
     }
 }
 
@@ -323,18 +370,27 @@ fun MatchSummaryCard(
     modifier: Modifier = Modifier,
 ) {
     val tennisColors = LocalTennisColors.current
+    val interactionSource = remember { MutableInteractionSource() }
+    val pressed by interactionSource.collectIsPressedAsState()
+    val cardShape = rememberExpressiveShape(
+        pressed = pressed,
+        restingRadius = 24.dp,
+        pressedRadius = 18.dp,
+    )
+
     Surface(
         color = MaterialTheme.colorScheme.surface,
-        shape = RoundedCornerShape(20.dp),
+        shape = cardShape,
         border = BorderStroke(1.dp, tennisColors.cardBorder),
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(20.dp))
-            .clickable(onClick = onClick)
+            .expressivePress(interactionSource, pressedScale = 0.98f)
+            .clip(cardShape)
+            .clickable(interactionSource = interactionSource, indication = null, onClick = onClick)
             .testTag("match_card_${match.id}"),
     ) {
         Column(
-            modifier = Modifier.padding(16.dp),
+            modifier = Modifier.padding(18.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Row(
@@ -396,7 +452,15 @@ fun MatchSummaryCard(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                SurfaceBadge(match.surfaceEnum)
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    SurfaceBadge(match.surfaceEnum)
+                    if (match.decidedByTieBreak) {
+                        TieBreakBadge(compact = true)
+                    }
+                }
                 Text(
                     text = match.scoreSummary,
                     style = MaterialTheme.typography.titleLarge,
@@ -440,14 +504,23 @@ fun OpponentListCard(
         )
     }
 
+    val interactionSource = remember { MutableInteractionSource() }
+    val pressed by interactionSource.collectIsPressedAsState()
+    val cardShape = rememberExpressiveShape(
+        pressed = pressed,
+        restingRadius = 24.dp,
+        pressedRadius = 18.dp,
+    )
+
     Surface(
         color = MaterialTheme.colorScheme.surface,
-        shape = RoundedCornerShape(20.dp),
+        shape = cardShape,
         border = BorderStroke(1.dp, tennisColors.cardBorder),
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(20.dp))
-            .clickable(onClick = onClick)
+            .expressivePress(interactionSource, pressedScale = 0.98f)
+            .clip(cardShape)
+            .clickable(interactionSource = interactionSource, indication = null, onClick = onClick)
             .testTag("opponent_card_${opponent.id}"),
     ) {
         Row(
@@ -458,7 +531,7 @@ fun OpponentListCard(
             Box(
                 modifier = Modifier
                     .size(48.dp)
-                    .clip(CircleShape)
+                    .clip(RoundedCornerShape(16.dp))
                     .background(tennisColors.tennisGreenSoft),
                 contentAlignment = Alignment.Center,
             ) {
@@ -488,7 +561,6 @@ fun OpponentListCard(
                 }
                 Text(
                     text = buildString {
-                        append("Tennis · ")
                         append(matchCountLabel)
                         if (!opponent.club.isNullOrBlank()) {
                             append(" · ")
@@ -544,9 +616,18 @@ fun RatingPickerRow(
     ) {
         items.forEach { (value, emoji) ->
             val selected = selectedRating == value
+            val interactionSource = remember { MutableInteractionSource() }
+            val pressed by interactionSource.collectIsPressedAsState()
+            val shape = rememberExpressiveShape(
+                pressed = pressed,
+                selected = selected,
+                restingRadius = 18.dp,
+                selectedRadius = 14.dp,
+                pressedRadius = 10.dp,
+            )
             Surface(
                 color = if (selected) tennisColors.tennisGreenSoft else MaterialTheme.colorScheme.surface,
-                shape = RoundedCornerShape(16.dp),
+                shape = shape,
                 border = BorderStroke(
                     width = if (selected) 2.dp else 1.dp,
                     color = if (selected) tennisColors.tennisGreen else tennisColors.cardBorder,
@@ -554,8 +635,9 @@ fun RatingPickerRow(
                 modifier = Modifier
                     .weight(1f)
                     .height(58.dp)
-                    .clip(RoundedCornerShape(16.dp))
-                    .clickable {
+                    .expressivePress(interactionSource, pressedScale = 0.93f)
+                    .clip(shape)
+                    .clickable(interactionSource = interactionSource, indication = null) {
                         onSelectRating(if (selected) null else value)
                     }
                     .testTag("rating_option_$value"),
@@ -580,9 +662,9 @@ fun RatingPickerRow(
 
 enum class BottomTab(val route: String) {
     HOME("home"),
-    PLAYERS("players"),
-    ADD_MATCH("add_match"),
     MATCHES("matches"),
+    ADD_MATCH("add_match"),
+    PLAYERS("players"),
     STATS("stats"),
 }
 
@@ -592,6 +674,14 @@ fun TennisBottomBar(
     onNavigate: (BottomTab) -> Unit,
 ) {
     val tennisColors = LocalTennisColors.current
+    val fabInteraction = remember { MutableInteractionSource() }
+    val fabPressed by fabInteraction.collectIsPressedAsState()
+    val fabShape = rememberExpressiveShape(
+        pressed = fabPressed,
+        restingRadius = 22.dp,
+        pressedRadius = 14.dp,
+    )
+
     Surface(
         color = MaterialTheme.colorScheme.surface,
         tonalElevation = 0.dp,
@@ -614,27 +704,29 @@ fun TennisBottomBar(
                 modifier = Modifier.weight(1f).testTag("nav_home"),
             )
             BottomNavTabItem(
-                selected = currentRoute == BottomTab.PLAYERS.route,
-                icon = if (currentRoute == BottomTab.PLAYERS.route) Icons.Rounded.Groups else Icons.Outlined.Groups,
-                label = stringResource(R.string.nav_players),
-                onClick = { onNavigate(BottomTab.PLAYERS) },
-                modifier = Modifier.weight(1f).testTag("nav_players"),
+                selected = currentRoute == BottomTab.MATCHES.route,
+                icon = if (currentRoute == BottomTab.MATCHES.route) Icons.Rounded.SportsTennis else Icons.Outlined.SportsTennis,
+                label = stringResource(R.string.nav_matches),
+                onClick = { onNavigate(BottomTab.MATCHES) },
+                modifier = Modifier.weight(1f).testTag("nav_matches"),
             )
 
-            // Centered prominent Add Match button
+            // Centered prominent Add Match button with M3 Expressive bounce + morph
             Box(
-                modifier = Modifier
-                    .weight(1.1f),
+                modifier = Modifier.weight(1.1f),
                 contentAlignment = Alignment.Center,
             ) {
                 Surface(
                     color = tennisColors.tennisGreen,
-                    shape = RoundedCornerShape(20.dp),
+                    shape = fabShape,
                     modifier = Modifier
-                        .size(width = 62.dp, height = 52.dp)
-                        .shadow(6.dp, RoundedCornerShape(20.dp))
-                        .clip(RoundedCornerShape(20.dp))
-                        .clickable { onNavigate(BottomTab.ADD_MATCH) }
+                        .size(width = 64.dp, height = 52.dp)
+                        .expressivePress(fabInteraction, pressedScale = 0.90f)
+                        .shadow(6.dp, fabShape)
+                        .clip(fabShape)
+                        .clickable(interactionSource = fabInteraction, indication = null) {
+                            onNavigate(BottomTab.ADD_MATCH)
+                        }
                         .testTag("nav_add_match"),
                 ) {
                     Box(contentAlignment = Alignment.Center) {
@@ -649,11 +741,11 @@ fun TennisBottomBar(
             }
 
             BottomNavTabItem(
-                selected = currentRoute == BottomTab.MATCHES.route,
-                icon = if (currentRoute == BottomTab.MATCHES.route) Icons.Rounded.SportsTennis else Icons.Outlined.SportsTennis,
-                label = stringResource(R.string.nav_matches),
-                onClick = { onNavigate(BottomTab.MATCHES) },
-                modifier = Modifier.weight(1f).testTag("nav_matches"),
+                selected = currentRoute == BottomTab.PLAYERS.route,
+                icon = if (currentRoute == BottomTab.PLAYERS.route) Icons.Rounded.Groups else Icons.Outlined.Groups,
+                label = stringResource(R.string.nav_players),
+                onClick = { onNavigate(BottomTab.PLAYERS) },
+                modifier = Modifier.weight(1f).testTag("nav_players"),
             )
             BottomNavTabItem(
                 selected = currentRoute == BottomTab.STATS.route,
@@ -675,12 +767,29 @@ private fun BottomNavTabItem(
     modifier: Modifier = Modifier,
 ) {
     val tennisColors = LocalTennisColors.current
-    val contentColor = if (selected) MaterialTheme.colorScheme.onBackground else tennisColors.textMuted
+    val interactionSource = remember { MutableInteractionSource() }
+    val contentColor by animateColorAsState(
+        targetValue = if (selected) MaterialTheme.colorScheme.onBackground else tennisColors.textMuted,
+        animationSpec = expressiveEffectSpring(),
+        label = "nav_tab_fg",
+    )
+    val pillBg by animateColorAsState(
+        targetValue = if (selected) tennisColors.tennisGreenSoft else Color.Transparent,
+        animationSpec = expressiveEffectSpring(),
+        label = "nav_tab_bg",
+    )
+    val pillHorizontalPadding by animateDpAsState(
+        targetValue = if (selected) 14.dp else 8.dp,
+        animationSpec = expressiveSpatialSpring(),
+        label = "nav_pill_width",
+    )
+
     Column(
         modifier = modifier
             .minimumInteractiveComponentSize()
+            .expressivePress(interactionSource, pressedScale = 0.92f)
             .clip(RoundedCornerShape(14.dp))
-            .clickable(onClick = onClick)
+            .clickable(interactionSource = interactionSource, indication = null, onClick = onClick)
             .padding(vertical = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(2.dp),
@@ -688,8 +797,8 @@ private fun BottomNavTabItem(
         Box(
             modifier = Modifier
                 .clip(CircleShape)
-                .background(if (selected) tennisColors.tennisGreenSoft else Color.Transparent)
-                .padding(horizontal = 12.dp, vertical = 4.dp),
+                .background(pillBg)
+                .padding(horizontal = pillHorizontalPadding, vertical = 4.dp),
         ) {
             Icon(
                 imageVector = icon,

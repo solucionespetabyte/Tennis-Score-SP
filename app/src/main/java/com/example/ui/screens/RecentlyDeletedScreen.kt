@@ -22,7 +22,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.RestoreFromTrash
-import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -32,9 +31,12 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -45,7 +47,11 @@ import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.data.model.MatchRecord
 import com.example.data.model.Opponent
+import com.example.ui.components.ExpressiveButton
+import com.example.ui.components.ExpressiveConfirmDialog
+import com.example.ui.components.ExpressiveTextButton
 import com.example.ui.components.ResultBadge
+import com.example.ui.components.TieBreakBadge
 import com.example.ui.components.formatMatchDateTime
 import com.example.ui.theme.LocalTennisColors
 
@@ -62,6 +68,8 @@ fun RecentlyDeletedScreen(
     onDeleteOpponentForever: (String) -> Unit,
 ) {
     val tennisColors = LocalTennisColors.current
+    var pendingPurgeMatch by remember { mutableStateOf<MatchRecord?>(null) }
+    var pendingPurgeOpponent by remember { mutableStateOf<Opponent?>(null) }
 
     Scaffold(
         topBar = {
@@ -95,7 +103,7 @@ fun RecentlyDeletedScreen(
             ) {
                 Surface(
                     color = MaterialTheme.colorScheme.surface,
-                    shape = RoundedCornerShape(22.dp),
+                    shape = RoundedCornerShape(28.dp),
                     border = BorderStroke(1.dp, tennisColors.cardBorder),
                 ) {
                     Column(
@@ -149,7 +157,7 @@ fun RecentlyDeletedScreen(
                     items(deletedMatches, key = { "match_${it.id}" }) { match ->
                         Surface(
                             color = MaterialTheme.colorScheme.surface,
-                            shape = RoundedCornerShape(20.dp),
+                            shape = RoundedCornerShape(26.dp),
                             border = BorderStroke(1.dp, tennisColors.cardBorder),
                             modifier = Modifier.fillMaxWidth(),
                         ) {
@@ -174,28 +182,33 @@ fun RecentlyDeletedScreen(
                                             color = tennisColors.textMuted,
                                         )
                                     }
-                                    ResultBadge(match.resultEnum)
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    ) {
+                                        if (match.decidedByTieBreak) {
+                                            TieBreakBadge(compact = true)
+                                        }
+                                        ResultBadge(match.resultEnum)
+                                    }
                                 }
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
                                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
-                                    Button(
+                                    ExpressiveButton(
                                         onClick = { onRestoreMatch(match.id) },
-                                        shape = RoundedCornerShape(12.dp),
-                                        colors = ButtonDefaults.buttonColors(
-                                            containerColor = tennisColors.tennisGreen,
-                                            contentColor = tennisColors.onTennisGreen,
-                                        ),
+                                        restingRadius = 18.dp,
+                                        pressedRadius = 12.dp,
                                         modifier = Modifier.height(40.dp),
                                     ) {
                                         Icon(Icons.Rounded.RestoreFromTrash, contentDescription = null, modifier = Modifier.size(16.dp))
                                         Spacer(modifier = Modifier.width(6.dp))
                                         Text(stringResource(R.string.recently_deleted_restore), fontWeight = FontWeight.Bold)
                                     }
-                                    TextButton(
-                                        onClick = { onDeleteMatchForever(match.id) },
+                                    ExpressiveTextButton(
+                                        onClick = { pendingPurgeMatch = match },
                                         colors = ButtonDefaults.textButtonColors(contentColor = tennisColors.warning),
                                     ) {
                                         Text(stringResource(R.string.recently_deleted_purge), fontWeight = FontWeight.SemiBold)
@@ -217,7 +230,7 @@ fun RecentlyDeletedScreen(
                     items(deletedOpponents, key = { "opp_${it.id}" }) { opp ->
                         Surface(
                             color = MaterialTheme.colorScheme.surface,
-                            shape = RoundedCornerShape(20.dp),
+                            shape = RoundedCornerShape(26.dp),
                             border = BorderStroke(1.dp, tennisColors.cardBorder),
                             modifier = Modifier.fillMaxWidth(),
                         ) {
@@ -244,21 +257,18 @@ fun RecentlyDeletedScreen(
                                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
-                                    Button(
+                                    ExpressiveButton(
                                         onClick = { onRestoreOpponent(opp.id) },
-                                        shape = RoundedCornerShape(12.dp),
-                                        colors = ButtonDefaults.buttonColors(
-                                            containerColor = tennisColors.tennisGreen,
-                                            contentColor = tennisColors.onTennisGreen,
-                                        ),
+                                        restingRadius = 18.dp,
+                                        pressedRadius = 12.dp,
                                         modifier = Modifier.height(40.dp),
                                     ) {
                                         Icon(Icons.Rounded.RestoreFromTrash, contentDescription = null, modifier = Modifier.size(16.dp))
                                         Spacer(modifier = Modifier.width(6.dp))
                                         Text(stringResource(R.string.recently_deleted_restore), fontWeight = FontWeight.Bold)
                                     }
-                                    TextButton(
-                                        onClick = { onDeleteOpponentForever(opp.id) },
+                                    ExpressiveTextButton(
+                                        onClick = { pendingPurgeOpponent = opp },
                                         colors = ButtonDefaults.textButtonColors(contentColor = tennisColors.warning),
                                     ) {
                                         Text(stringResource(R.string.recently_deleted_purge), fontWeight = FontWeight.SemiBold)
@@ -270,5 +280,38 @@ fun RecentlyDeletedScreen(
                 }
             }
         }
+    }
+
+    pendingPurgeMatch?.let { match ->
+        ExpressiveConfirmDialog(
+            title = stringResource(R.string.recently_deleted_purge),
+            message = stringResource(
+                R.string.recently_deleted_match_purge_confirm,
+                match.displayTitle(userDisplayName),
+            ),
+            confirmLabel = stringResource(R.string.action_yes),
+            dismissLabel = stringResource(R.string.action_no),
+            isDestructive = true,
+            onConfirm = {
+                pendingPurgeMatch = null
+                onDeleteMatchForever(match.id)
+            },
+            onDismiss = { pendingPurgeMatch = null },
+        )
+    }
+
+    pendingPurgeOpponent?.let { opp ->
+        ExpressiveConfirmDialog(
+            title = stringResource(R.string.recently_deleted_purge),
+            message = stringResource(R.string.recently_deleted_opponent_purge_confirm, opp.fullName),
+            confirmLabel = stringResource(R.string.action_yes),
+            dismissLabel = stringResource(R.string.action_no),
+            isDestructive = true,
+            onConfirm = {
+                pendingPurgeOpponent = null
+                onDeleteOpponentForever(opp.id)
+            },
+            onDismiss = { pendingPurgeOpponent = null },
+        )
     }
 }

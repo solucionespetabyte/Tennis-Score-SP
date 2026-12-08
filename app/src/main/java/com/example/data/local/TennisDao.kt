@@ -24,11 +24,17 @@ interface TennisDao {
     @Query("SELECT * FROM opponents WHERE userId = :userId AND deletedAtMillis IS NOT NULL ORDER BY deletedAtMillis DESC")
     fun observeDeletedOpponents(userId: String): Flow<List<OpponentEntity>>
 
+    @Query("SELECT * FROM opponents WHERE userId = :userId")
+    suspend fun getAllOpponentsForUserOnce(userId: String): List<OpponentEntity>
+
     @Query("SELECT * FROM opponents WHERE userId = :userId AND id = :opponentId LIMIT 1")
     suspend fun getOpponentOnce(userId: String, opponentId: String): OpponentEntity?
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertOpponent(opponent: OpponentEntity)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertOpponents(opponents: List<OpponentEntity>)
 
     @Query("UPDATE opponents SET deletedAtMillis = :deletedAtMillis, updatedAtMillis = :deletedAtMillis WHERE userId = :userId AND id = :opponentId")
     suspend fun softDeleteOpponent(userId: String, opponentId: String, deletedAtMillis: Long)
@@ -48,11 +54,17 @@ interface TennisDao {
     @Query("SELECT * FROM matches WHERE userId = :userId AND deletedAtMillis IS NOT NULL ORDER BY deletedAtMillis DESC")
     fun observeDeletedMatches(userId: String): Flow<List<MatchEntity>>
 
+    @Query("SELECT * FROM matches WHERE userId = :userId")
+    suspend fun getAllMatchesForUserOnce(userId: String): List<MatchEntity>
+
     @Query("SELECT * FROM matches WHERE userId = :userId AND id = :matchId LIMIT 1")
     suspend fun getMatchOnce(userId: String, matchId: String): MatchEntity?
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertMatch(match: MatchEntity)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertMatches(matches: List<MatchEntity>)
 
     @Query("UPDATE matches SET archived = :archived, updatedAtMillis = :updatedAtMillis WHERE userId = :userId AND id = :matchId")
     suspend fun setMatchArchived(userId: String, matchId: String, archived: Boolean, updatedAtMillis: Long)

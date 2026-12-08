@@ -28,9 +28,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.CloudDone
 import androidx.compose.material.icons.rounded.Insights
-import androidx.compose.material.icons.rounded.SportsTennis
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -59,6 +56,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.credentials.CredentialManager
 import com.example.R
+import com.example.ui.components.ExpressiveButton
 import com.example.ui.theme.LocalTennisColors
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -130,8 +128,8 @@ fun AuthScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(220.dp)
-                            .clip(RoundedCornerShape(24.dp))
-                            .border(1.dp, tennisColors.cardBorder, RoundedCornerShape(24.dp)),
+                            .clip(RoundedCornerShape(28.dp))
+                            .border(1.dp, tennisColors.cardBorder, RoundedCornerShape(28.dp)),
                     ) {
                         Image(
                             painter = painterResource(id = R.drawable.img_court_hero),
@@ -208,7 +206,7 @@ fun AuthScreen(
                         }
                     }
 
-                    Button(
+                    ExpressiveButton(
                         onClick = {
                             errorMessage = null
                             isLoading = true
@@ -230,11 +228,8 @@ fun AuthScreen(
                             )
                         },
                         enabled = !isLoading,
-                        shape = RoundedCornerShape(18.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = tennisColors.tennisGreen,
-                            contentColor = tennisColors.onTennisGreen,
-                        ),
+                        restingRadius = 24.dp,
+                        pressedRadius = 14.dp,
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(56.dp)
@@ -271,7 +266,7 @@ private fun AuthFeatureChip(icon: ImageVector, label: String) {
     val tennisColors = LocalTennisColors.current
     Surface(
         color = MaterialTheme.colorScheme.surface,
-        shape = RoundedCornerShape(14.dp),
+        shape = RoundedCornerShape(18.dp),
         border = androidx.compose.foundation.BorderStroke(1.dp, tennisColors.cardBorder),
     ) {
         Row(

@@ -74,6 +74,13 @@ object TennisAnalytics {
         }
     }
 
+    fun canDecideByTieBreak(sets: List<MatchSetItem>, forceIncomplete: Boolean): Boolean {
+        if (forceIncomplete) return false
+        val result = determineResult(sets, forceIncomplete = false)
+        if (result != MatchResult.WON && result != MatchResult.LOST) return false
+        return sets.none { it.userGames == 6L && it.opponentGames == 6L }
+    }
+
     fun computeRecordSummary(matches: List<MatchRecord>): RecordSummary {
         val active = matches.filter { !it.archived }
         val wins = active.count { it.resultEnum == MatchResult.WON }

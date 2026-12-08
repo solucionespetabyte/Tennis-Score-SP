@@ -74,12 +74,7 @@
     <string name="opponent_first_name">First Name *</string>
     <string name="opponent_last_name">Last Name (Optional)</string>
     <string name="opponent_club">Club (Optional)</string>
-    <string name="opponent_phone">Phone (Optional)</string>
-    <string name="opponent_birth_year">Birth Year (Optional)</string>
-    <string name="opponent_playing_profile">Playing Profile</string>
-    <string name="opponent_primary_sport">Primary Sport: Tennis</string>
-    <string name="opponent_dominant_hand">Dominant Hand</string>
-    <string name="opponent_notes_title">Private Prep Notes</string>
+    <string name="opponent_notes_title">Notes</string>
     <string name="opponent_notes_hint">e.g. Strong forehand, weak backhand, avoid cross-court rallies…</string>
     <string name="opponent_save">Save Player</string>
     <string name="opponent_error_names">First name is required.</string>
@@ -111,6 +106,7 @@
     <string name="match_player_role_teammate">Teammate</string>
     <string name="match_player_role_opp1">Opponent 1</string>
     <string name="match_player_role_opp2">Opponent 2</string>
+    <string name="match_player_already_selected">Already assigned (%1$s)</string>
     <string name="match_create_inline">+ New Player</string>
     <string name="match_sets_label">Sets</string>
     <string name="match_set_n">Set %1$d</string>
@@ -119,9 +115,14 @@
     <string name="match_opponent_short">Opp</string>
     <string name="match_add_set">Add Set</string>
     <string name="match_remove_set">Remove set</string>
-    <string name="match_status_auto">Auto Result</string>
     <string name="match_status_incomplete">Mark Incomplete</string>
-    <string name="match_allow_tied_incomplete">Save as Tied / Incomplete if needed</string>
+    <string name="match_tiebreak_toggle">Decided by Tie-Break</string>
+    <string name="match_tiebreak_won">Won by Tie-Break</string>
+    <string name="match_tiebreak_lost">Lost by Tie-Break</string>
+    <string name="match_tiebreak_badge">Tie-Break</string>
+    <string name="match_tiebreak_badge_short">TB</string>
+    <string name="match_tiebreak_hint">Tap if the match was won or lost by tie-break</string>
+    <string name="match_tiebreak_disabled_hint">Unavailable while score is 6-6, tied, or incomplete</string>
     <string name="match_context_label">Match Context</string>
     <string name="match_date_label">Date</string>
     <string name="match_time_label">Start Time</string>
@@ -136,6 +137,7 @@
     <string name="match_save_cta">Save Match</string>
     <string name="match_validation_opponent">Please select an opponent.</string>
     <string name="match_validation_doubles">Please select your teammate and both opponents.</string>
+    <string name="match_validation_doubles_duplicate">Each player in doubles can only be selected once.</string>
     <string name="match_validation_sets">Add at least one set with a score.</string>
 
     <!-- Matches History -->
@@ -149,6 +151,9 @@
     <string name="matches_archive">Archive</string>
     <string name="matches_restore">Restore</string>
     <string name="matches_delete">Delete</string>
+    <string name="matches_archive_confirm">Archive \"%1$s\"? It will move to the Archived tab.</string>
+    <string name="matches_restore_confirm">Unarchive \"%1$s\" and move it back to Active?</string>
+    <string name="matches_delete_confirm">Delete \"%1$s\"? You can restore it from Recently Deleted for 30 days.</string>
 
     <!-- Match Detail -->
     <string name="match_detail_title">Match Details</string>
@@ -157,7 +162,7 @@
     <string name="match_detail_share">Share</string>
     <string name="match_detail_edit">Edit</string>
     <string name="match_detail_delete">Delete</string>
-    <string name="match_detail_delete_confirm">Permanently delete this match?</string>
+    <string name="match_detail_delete_confirm">Delete this match? You can restore it from Recently Deleted for 30 days.</string>
 
     <!-- Stats -->
     <string name="stats_title">Statistics</string>
@@ -207,11 +212,22 @@
     <string name="profile_recently_deleted">Recently Deleted</string>
     <string name="profile_recently_deleted_subtitle">Restore matches and players deleted in the last 30 days.</string>
     <string name="profile_privacy_policy">Privacy Policy</string>
-    <string name="profile_privacy_body">TennisScoreSP stores your match history, opponent profiles, and private notes locally on your device. Google Sign-In is used solely to identify your profile on this device.</string>
     <string name="profile_terms_of_use">Terms of Use</string>
     <string name="profile_terms_body">TennisScoreSP is provided for personal tennis match tracking and analytics. You remain in full control of your match records and may export, restore, or delete your data at any time.</string>
     <string name="profile_support">Support</string>
-    <string name="profile_support_body">Need help or have feedback? Use the Recent Matches, Players, or Recently Deleted tools to manage your records, or contact TennisScoreSP support.</string>
+    <string name="profile_section_backup">DATA BACKUP (JSON)</string>
+    <string name="profile_export_json">Export Data (JSON)</string>
+    <string name="profile_export_json_subtitle">Save players, matches, and settings to a JSON file</string>
+    <string name="profile_import_json">Import Data (JSON)</string>
+    <string name="profile_import_json_subtitle">Restore your data from a previously exported JSON backup</string>
+    <string name="backup_import_confirm_title">Import JSON Backup</string>
+    <string name="backup_import_confirm_message">Found %1$d players and %2$d matches in this backup. Import them into your account now?</string>
+    <string name="backup_export_success">Backup exported (%1$d players, %2$d matches)</string>
+    <string name="backup_export_error">Could not export JSON backup.</string>
+    <string name="backup_import_success">Imported %1$d players and %2$d matches</string>
+    <string name="backup_import_error">Invalid or unreadable JSON backup file.</string>
+    <string name="profile_link_open_error">No app available to open this link.</string>
+    <string name="profile_support_subject">TennisScoreSP Support</string>
     <string name="profile_version">Version %1$s</string>
     <string name="profile_save">Save Preferences</string>
     <string name="profile_sign_out">Sign Out</string>
@@ -224,8 +240,12 @@
     <string name="recently_deleted_players">Deleted Players</string>
     <string name="recently_deleted_restore">Restore</string>
     <string name="recently_deleted_purge">Delete Forever</string>
+    <string name="recently_deleted_match_purge_confirm">Permanently delete \"%1$s\"? This action cannot be undone.</string>
+    <string name="recently_deleted_opponent_purge_confirm">Permanently delete \"%1$s\"? This action cannot be undone.</string>
 
     <!-- Common -->
+    <string name="action_yes">Yes</string>
+    <string name="action_no">No</string>
     <string name="action_cancel">Cancel</string>
     <string name="action_confirm">Confirm</string>
     <string name="action_close">Close</string>

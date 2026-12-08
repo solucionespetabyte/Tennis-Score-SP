@@ -230,16 +230,16 @@ fun TennisAppAuthenticatedRoot(
                         label = { Text(stringResource(R.string.nav_home)) },
                     )
                     NavigationRailItem(
-                        selected = currentRoute == BottomTab.PLAYERS.route,
-                        onClick = { navigateToTab(BottomTab.PLAYERS) },
-                        icon = { Icon(Icons.Rounded.Groups, contentDescription = null) },
-                        label = { Text(stringResource(R.string.nav_players)) },
-                    )
-                    NavigationRailItem(
                         selected = currentRoute == BottomTab.MATCHES.route,
                         onClick = { navigateToTab(BottomTab.MATCHES) },
                         icon = { Icon(Icons.Rounded.SportsTennis, contentDescription = null) },
                         label = { Text(stringResource(R.string.nav_matches)) },
+                    )
+                    NavigationRailItem(
+                        selected = currentRoute == BottomTab.PLAYERS.route,
+                        onClick = { navigateToTab(BottomTab.PLAYERS) },
+                        icon = { Icon(Icons.Rounded.Groups, contentDescription = null) },
+                        label = { Text(stringResource(R.string.nav_players)) },
                     )
                     NavigationRailItem(
                         selected = currentRoute == BottomTab.STATS.route,
@@ -320,11 +320,11 @@ fun TennisAppAuthenticatedRoot(
                         CreateEditOpponentScreen(
                             existingOpponent = existing,
                             onBack = { navController.popBackStack() },
-                            onSave = { first, last, club, phone, birthYear, hand, notes ->
+                            onSave = { first, last, club, notes ->
                                 if (existing == null) {
-                                    viewModel.createOpponent(first, last, club, phone, birthYear, hand, notes)
+                                    viewModel.createOpponent(first, last, club, notes)
                                 } else {
-                                    viewModel.updateOpponent(existing.id, first, last, club, phone, birthYear, hand, notes)
+                                    viewModel.updateOpponent(existing.id, first, last, club, notes)
                                 }
                             },
                         )
@@ -359,19 +359,19 @@ fun TennisAppAuthenticatedRoot(
                             opponents = opponents,
                             userDisplayName = displayName,
                             onBack = { navController.popBackStack() },
-                            onCreateOpponentInline = { first, last, club, hand ->
-                                viewModel.createOpponent(first, last, club, null, null, hand, null)
+                            onCreateOpponentInline = { first, last, club ->
+                                viewModel.createOpponent(first, last, club, null)
                             },
-                            onSaveMatch = { oppId, oppName, oppClub, teamId, teamName, opp2Id, opp2Name, format, surface, dateMillis, duration, location, result, sets, notes, rating ->
+                            onSaveMatch = { oppId, oppName, oppClub, teamId, teamName, opp2Id, opp2Name, format, surface, dateMillis, duration, location, result, decidedByTieBreak, sets, notes, rating ->
                                 if (existing == null) {
                                     viewModel.createMatch(
                                         oppId, oppName, oppClub, teamId, teamName, opp2Id, opp2Name,
-                                        format, surface, dateMillis, duration, location, result, sets, notes, rating,
+                                        format, surface, dateMillis, duration, location, result, decidedByTieBreak, sets, notes, rating,
                                     )
                                 } else {
                                     viewModel.updateMatch(
                                         existing.id, oppId, oppName, oppClub, teamId, teamName, opp2Id, opp2Name,
-                                        format, surface, dateMillis, duration, location, result, sets, notes, rating,
+                                        format, surface, dateMillis, duration, location, result, decidedByTieBreak, sets, notes, rating,
                                     )
                                 }
                             },
@@ -420,6 +420,10 @@ fun TennisAppAuthenticatedRoot(
                                 signOut(credentialManager, scope, onSignOutComplete = onSignedOut)
                             },
                             onDeleteAccountAndData = { viewModel.deleteAllAccountData() },
+                            onExportBackupJson = { viewModel.exportBackupJson(currentDefaultSurface) },
+                            onParseBackupJson = { raw -> viewModel.parseBackupJson(raw) },
+                            onImportBackupPayload = { payload -> viewModel.importBackupPayload(payload) },
+                            onStatusMessage = { msg -> viewModel.showStatusMessage(msg) },
                         )
                     }
 

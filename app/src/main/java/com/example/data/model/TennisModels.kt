@@ -91,10 +91,6 @@ data class Opponent(
     val firstName: String = "",
     val lastName: String = "",
     val club: String? = null,
-    val phone: String? = null,
-    val birthYear: Long? = null,
-    val sport: String = "TENNIS",
-    val dominantHand: String = DominantHand.RIGHT.name,
     val notes: String? = null,
     val deletedAtMillis: Long? = null,
     val createdAtMillis: Long = 0L,
@@ -112,8 +108,6 @@ data class Opponent(
                 if (l != null) append(l)
             }.ifEmpty { "?" }
         }
-
-    val handEnum: DominantHand get() = DominantHand.fromRaw(dominantHand)
 }
 
 data class MatchSetItem(
@@ -139,6 +133,7 @@ data class MatchRecord(
     val durationMinutes: Long = 60L,
     val location: String? = null,
     val result: String = MatchResult.WON.name,
+    val decidedByTieBreak: Boolean = false,
     val sets: List<MatchSetItem> = emptyList(),
     val notes: String? = null,
     val rating: Long? = null,

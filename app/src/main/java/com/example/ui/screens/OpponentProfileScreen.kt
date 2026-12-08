@@ -15,13 +15,11 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Edit
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -30,7 +28,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -47,10 +44,11 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.R
-import com.example.data.model.DominantHand
 import com.example.data.model.MatchRecord
 import com.example.data.model.Opponent
 import com.example.data.model.TennisAnalytics
+import com.example.ui.components.ExpressiveConfirmDialog
+import com.example.ui.components.ExpressiveTextButton
 import com.example.ui.components.MatchSummaryCard
 import com.example.ui.components.formatMatchDate
 import com.example.ui.theme.LocalTennisColors
@@ -116,11 +114,6 @@ fun OpponentProfileScreen(
             allMatches.filter { !it.archived && (it.opponentId == opponent.id || it.opponent2Id == opponent.id) }
                 .sortedByDescending { it.matchDateMillis }
         }
-        val handLabel = when (opponent.handEnum) {
-            DominantHand.RIGHT -> stringResource(R.string.hand_right)
-            DominantHand.LEFT -> stringResource(R.string.hand_left)
-            DominantHand.UNKNOWN -> stringResource(R.string.hand_unknown)
-        }
 
         Box(
             modifier = Modifier.fillMaxSize().padding(padding),
@@ -138,13 +131,13 @@ fun OpponentProfileScreen(
                 item {
                     Surface(
                         color = MaterialTheme.colorScheme.surface,
-                        shape = RoundedCornerShape(24.dp),
+                        shape = RoundedCornerShape(28.dp),
                         border = BorderStroke(1.dp, tennisColors.cardBorder),
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         Column(
                             modifier = Modifier.padding(20.dp),
-                            verticalArrangement = Arrangement.spacedBy(14.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
@@ -153,7 +146,7 @@ fun OpponentProfileScreen(
                                 Box(
                                     modifier = Modifier
                                         .size(64.dp)
-                                        .clip(CircleShape)
+                                        .clip(RoundedCornerShape(20.dp))
                                         .background(tennisColors.tennisGreen),
                                     contentAlignment = Alignment.Center,
                                 ) {
@@ -170,33 +163,10 @@ fun OpponentProfileScreen(
                                         style = MaterialTheme.typography.headlineMedium,
                                         fontWeight = FontWeight.Bold,
                                     )
-                                    Text(
-                                        text = buildString {
-                                            append("Tennis · ")
-                                            append(handLabel)
-                                            if (!opponent.club.isNullOrBlank()) {
-                                                append(" · ")
-                                                append(opponent.club)
-                                            }
-                                        },
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        color = tennisColors.textMuted,
-                                    )
-                                }
-                            }
-
-                            if (!opponent.phone.isNullOrBlank() || opponent.birthYear != null) {
-                                Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                                    if (!opponent.phone.isNullOrBlank()) {
+                                    val club = opponent.club?.takeIf { it.isNotBlank() }
+                                    if (club != null) {
                                         Text(
-                                            text = opponent.phone,
-                                            style = MaterialTheme.typography.bodyMedium,
-                                            color = tennisColors.textMuted,
-                                        )
-                                    }
-                                    if (opponent.birthYear != null) {
-                                        Text(
-                                            text = "${opponent.birthYear}",
+                                            text = club,
                                             style = MaterialTheme.typography.bodyMedium,
                                             color = tennisColors.textMuted,
                                         )
@@ -211,7 +181,7 @@ fun OpponentProfileScreen(
                 item {
                     Surface(
                         color = MaterialTheme.colorScheme.surface,
-                        shape = RoundedCornerShape(24.dp),
+                        shape = RoundedCornerShape(28.dp),
                         border = BorderStroke(1.dp, tennisColors.cardBorder),
                         modifier = Modifier.fillMaxWidth(),
                     ) {
@@ -250,11 +220,11 @@ fun OpponentProfileScreen(
                     }
                 }
 
-                // Private Prep Notes
+                // Notes
                 item {
                     Surface(
                         color = MaterialTheme.colorScheme.surface,
-                        shape = RoundedCornerShape(24.dp),
+                        shape = RoundedCornerShape(28.dp),
                         border = BorderStroke(1.dp, tennisColors.cardBorder),
                         modifier = Modifier.fillMaxWidth(),
                     ) {
@@ -272,7 +242,7 @@ fun OpponentProfileScreen(
                                     style = MaterialTheme.typography.titleLarge,
                                     fontWeight = FontWeight.Bold,
                                 )
-                                TextButton(
+                                ExpressiveTextButton(
                                     onClick = onEdit,
                                     colors = ButtonDefaults.textButtonColors(
                                         contentColor = MaterialTheme.colorScheme.onSurface,
@@ -322,31 +292,19 @@ fun OpponentProfileScreen(
     }
 
     if (showDeleteConfirm) {
-        AlertDialog(
-            onDismissRequest = { showDeleteConfirm = false },
-            title = { Text(stringResource(R.string.opponent_delete), fontWeight = FontWeight.Bold) },
-            text = { Text(stringResource(R.string.opponent_delete_confirm)) },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        showDeleteConfirm = false
-                        scope.launch {
-                            onDelete().onSuccess { onBack() }
-                        }
-                    },
-                    colors = ButtonDefaults.textButtonColors(contentColor = tennisColors.warning),
-                ) {
-                    Text(stringResource(R.string.matches_delete), fontWeight = FontWeight.Bold)
+        ExpressiveConfirmDialog(
+            title = stringResource(R.string.opponent_delete),
+            message = stringResource(R.string.opponent_delete_confirm),
+            confirmLabel = stringResource(R.string.action_yes),
+            dismissLabel = stringResource(R.string.action_no),
+            isDestructive = true,
+            onConfirm = {
+                showDeleteConfirm = false
+                scope.launch {
+                    onDelete().onSuccess { onBack() }
                 }
             },
-            dismissButton = {
-                TextButton(
-                    onClick = { showDeleteConfirm = false },
-                    colors = ButtonDefaults.textButtonColors(contentColor = tennisColors.textMuted),
-                ) {
-                    Text(stringResource(R.string.action_cancel))
-                }
-            },
+            onDismiss = { showDeleteConfirm = false },
         )
     }
 }

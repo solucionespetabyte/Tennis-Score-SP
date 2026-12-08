@@ -1,8 +1,11 @@
 package com.example.ui.screens
 
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -31,6 +34,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.CalendarToday
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
@@ -40,20 +44,16 @@ import androidx.compose.material.icons.rounded.Remove
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDefaults
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
@@ -61,7 +61,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TimePicker
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
@@ -79,6 +78,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -92,17 +92,23 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.data.model.CourtSurface
-import com.example.data.model.DominantHand
 import com.example.data.model.MatchFormat
 import com.example.data.model.MatchRecord
 import com.example.data.model.MatchResult
 import com.example.data.model.MatchSetItem
 import com.example.data.model.Opponent
 import com.example.data.model.TennisAnalytics
+import com.example.ui.components.ExpressiveButton
+import com.example.ui.components.ExpressiveChipButton
+import com.example.ui.components.ExpressiveOutlinedButton
+import com.example.ui.components.ExpressiveTextButton
 import com.example.ui.components.RatingPickerRow
 import com.example.ui.components.ResultBadge
+import com.example.ui.components.expressiveEffectSpring
+import com.example.ui.components.expressivePress
 import com.example.ui.components.formatMatchDate
 import com.example.ui.components.formatMatchTime
+import com.example.ui.components.rememberExpressiveShape
 import com.example.ui.theme.LocalTennisColors
 import java.text.Normalizer
 import java.util.Calendar
@@ -120,7 +126,7 @@ fun AddEditMatchScreen(
     opponents: List<Opponent>,
     userDisplayName: String,
     onBack: () -> Unit,
-    onCreateOpponentInline: suspend (firstName: String, lastName: String, club: String?, hand: DominantHand) -> Result<String>,
+    onCreateOpponentInline: suspend (firstName: String, lastName: String, club: String?) -> Result<String>,
     onSaveMatch: suspend (
         opponentId: String,
         opponentName: String,
@@ -135,6 +141,7 @@ fun AddEditMatchScreen(
         durationMinutes: Long,
         location: String?,
         result: MatchResult,
+        decidedByTieBreak: Boolean,
         sets: List<MatchSetItem>,
         notes: String?,
         rating: Long?,
@@ -160,6 +167,9 @@ fun AddEditMatchScreen(
 
     var markIncomplete by remember(existingMatch) {
         mutableStateOf(existingMatch?.resultEnum == MatchResult.INCOMPLETE)
+    }
+    var decidedByTieBreak by remember(existingMatch) {
+        mutableStateOf(existingMatch?.decidedByTieBreak ?: false)
     }
     var surface by remember(existingMatch, defaultSurface) {
         mutableStateOf(existingMatch?.surfaceEnum ?: defaultSurface)
@@ -190,10 +200,19 @@ fun AddEditMatchScreen(
     val teammate = opponents.find { it.id == selectedTeammateId }
     val opp2 = opponents.find { it.id == selectedOpponent2Id }
 
-    val autoResult = TennisAnalytics.determineResult(sets.toList(), markIncomplete)
+    val setsList = sets.toList()
+    val autoResult = TennisAnalytics.determineResult(setsList, markIncomplete)
+    val canSelectTieBreak = TennisAnalytics.canDecideByTieBreak(setsList, markIncomplete)
+
+    LaunchedEffect(canSelectTieBreak) {
+        if (!canSelectTieBreak && decidedByTieBreak) {
+            decidedByTieBreak = false
+        }
+    }
 
     val errOpponent = stringResource(R.string.match_validation_opponent)
     val errDoubles = stringResource(R.string.match_validation_doubles)
+    val errDoublesDuplicate = stringResource(R.string.match_validation_doubles_duplicate)
     val errSets = stringResource(R.string.match_validation_sets)
 
     Scaffold(
@@ -250,15 +269,51 @@ fun AddEditMatchScreen(
                             } else {
                                 "${stringResource(R.string.format_doubles)} (2v2)"
                             }
+                            val interactionSource = remember { MutableInteractionSource() }
+                            val pressed by interactionSource.collectIsPressedAsState()
+                            val chipShape = rememberExpressiveShape(
+                                pressed = pressed,
+                                selected = selected,
+                                restingRadius = 22.dp,
+                                selectedRadius = 16.dp,
+                                pressedRadius = 12.dp,
+                            )
+                            val bgColor by animateColorAsState(
+                                targetValue = if (selected) tennisColors.tennisGreen else MaterialTheme.colorScheme.surface,
+                                animationSpec = expressiveEffectSpring(),
+                                label = "format_bg",
+                            )
+                            val fgColor by animateColorAsState(
+                                targetValue = if (selected) tennisColors.onTennisGreen else MaterialTheme.colorScheme.onSurface,
+                                animationSpec = expressiveEffectSpring(),
+                                label = "format_fg",
+                            )
+                            val borderColor by animateColorAsState(
+                                targetValue = if (selected) tennisColors.tennisGreen else tennisColors.cardBorder,
+                                animationSpec = expressiveEffectSpring(),
+                                label = "format_border",
+                            )
                             Surface(
-                                color = if (selected) tennisColors.tennisGreen else MaterialTheme.colorScheme.surface,
-                                shape = RoundedCornerShape(16.dp),
-                                border = BorderStroke(1.dp, if (selected) tennisColors.tennisGreen else tennisColors.cardBorder),
+                                color = bgColor,
+                                shape = chipShape,
+                                border = BorderStroke(1.dp, borderColor),
                                 modifier = Modifier
                                     .weight(1f)
-                                    .height(48.dp)
-                                    .clip(RoundedCornerShape(16.dp))
-                                    .clickable { format = option }
+                                    .height(50.dp)
+                                    .expressivePress(interactionSource, pressedScale = 0.96f)
+                                    .clip(chipShape)
+                                    .clickable(interactionSource = interactionSource, indication = null) {
+                                        format = option
+                                        if (option == MatchFormat.DOUBLES) {
+                                            if (selectedTeammateId == selectedOpponentId) {
+                                                selectedTeammateId = ""
+                                            }
+                                            if (selectedOpponent2Id == selectedOpponentId || selectedOpponent2Id == selectedTeammateId) {
+                                                selectedOpponent2Id = ""
+                                            }
+                                        }
+                                        errorMsg = null
+                                    }
                                     .testTag("format_${option.name.lowercase()}"),
                             ) {
                                 Box(contentAlignment = Alignment.Center) {
@@ -266,7 +321,7 @@ fun AddEditMatchScreen(
                                         text = label,
                                         style = MaterialTheme.typography.labelLarge,
                                         fontWeight = FontWeight.Bold,
-                                        color = if (selected) tennisColors.onTennisGreen else MaterialTheme.colorScheme.onSurface,
+                                        color = fgColor,
                                     )
                                 }
                             }
@@ -277,7 +332,7 @@ fun AddEditMatchScreen(
                 // Player Selection
                 Surface(
                     color = MaterialTheme.colorScheme.surface,
-                    shape = RoundedCornerShape(22.dp),
+                    shape = RoundedCornerShape(26.dp),
                     border = BorderStroke(1.dp, tennisColors.cardBorder),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
@@ -391,7 +446,7 @@ fun AddEditMatchScreen(
                 // Dynamic Set Builder
                 Surface(
                     color = MaterialTheme.colorScheme.surface,
-                    shape = RoundedCornerShape(22.dp),
+                    shape = RoundedCornerShape(26.dp),
                     border = BorderStroke(1.dp, tennisColors.cardBorder),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
@@ -432,13 +487,15 @@ fun AddEditMatchScreen(
                             )
                         }
 
-                        OutlinedButton(
+                        ExpressiveOutlinedButton(
                             onClick = {
                                 sets.add(MatchSetItem(setNumber = (sets.size + 1).toLong(), userGames = 0L, opponentGames = 0L))
                             },
-                            shape = RoundedCornerShape(14.dp),
+                            restingRadius = 20.dp,
+                            pressedRadius = 12.dp,
                             border = BorderStroke(1.dp, tennisColors.cardBorder),
                             colors = ButtonDefaults.outlinedButtonColors(
+                                containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
                                 contentColor = MaterialTheme.colorScheme.onSurface,
                             ),
                             modifier = Modifier.fillMaxWidth().testTag("add_set_button"),
@@ -446,6 +503,115 @@ fun AddEditMatchScreen(
                             Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(stringResource(R.string.match_add_set), fontWeight = FontWeight.SemiBold)
+                        }
+
+                        // Tie-break win/loss toggle button (disabled when 6-6, tied, or incomplete)
+                        val tbActive = decidedByTieBreak && canSelectTieBreak
+                        val tbInteraction = remember { MutableInteractionSource() }
+                        val tbPressed by tbInteraction.collectIsPressedAsState()
+                        val tbShape = rememberExpressiveShape(
+                            pressed = tbPressed && canSelectTieBreak,
+                            selected = tbActive,
+                            restingRadius = 20.dp,
+                            selectedRadius = 16.dp,
+                            pressedRadius = 12.dp,
+                        )
+                        val tbTargetBg = when {
+                            !canSelectTieBreak -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.25f)
+                            !tbActive -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
+                            autoResult == MatchResult.LOST -> tennisColors.warningSoft
+                            autoResult == MatchResult.WON -> tennisColors.successSoft
+                            else -> tennisColors.tennisGreenSoft
+                        }
+                        val tbTargetFg = when {
+                            !canSelectTieBreak -> tennisColors.textMuted
+                            !tbActive -> MaterialTheme.colorScheme.onSurface
+                            autoResult == MatchResult.LOST -> tennisColors.warning
+                            autoResult == MatchResult.WON -> tennisColors.success
+                            else -> MaterialTheme.colorScheme.onPrimaryContainer
+                        }
+                        val tbTargetBorder = when {
+                            !canSelectTieBreak -> tennisColors.cardBorder.copy(alpha = 0.6f)
+                            !tbActive -> tennisColors.cardBorder
+                            autoResult == MatchResult.LOST -> tennisColors.warning
+                            autoResult == MatchResult.WON -> tennisColors.success
+                            else -> tennisColors.tennisGreen
+                        }
+                        val tbBg by animateColorAsState(tbTargetBg, expressiveEffectSpring(), label = "tb_bg")
+                        val tbFg by animateColorAsState(tbTargetFg, expressiveEffectSpring(), label = "tb_fg")
+                        val tbBorder by animateColorAsState(tbTargetBorder, expressiveEffectSpring(), label = "tb_border")
+                        val tbTitle = when {
+                            !tbActive -> stringResource(R.string.match_tiebreak_toggle)
+                            autoResult == MatchResult.LOST -> stringResource(R.string.match_tiebreak_lost)
+                            autoResult == MatchResult.WON -> stringResource(R.string.match_tiebreak_won)
+                            else -> stringResource(R.string.match_tiebreak_toggle)
+                        }
+
+                        Surface(
+                            color = tbBg,
+                            shape = tbShape,
+                            border = BorderStroke(if (tbActive) 1.5.dp else 1.dp, tbBorder),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .alpha(if (canSelectTieBreak) 1f else 0.55f)
+                                .expressivePress(tbInteraction, pressedScale = if (canSelectTieBreak) 0.97f else 1f)
+                                .clip(tbShape)
+                                .clickable(
+                                    enabled = canSelectTieBreak,
+                                    interactionSource = tbInteraction,
+                                    indication = null,
+                                ) {
+                                    decidedByTieBreak = !decidedByTieBreak
+                                }
+                                .testTag("tie_break_toggle_button"),
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            ) {
+                                Surface(
+                                    color = if (tbActive) tbFg else MaterialTheme.colorScheme.surface,
+                                    shape = CircleShape,
+                                    modifier = Modifier.size(34.dp),
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.Bolt,
+                                            contentDescription = null,
+                                            tint = if (tbActive) MaterialTheme.colorScheme.surface else tennisColors.textMuted,
+                                            modifier = Modifier.size(18.dp),
+                                        )
+                                    }
+                                }
+                                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Text(
+                                        text = tbTitle,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        fontWeight = FontWeight.Bold,
+                                        color = tbFg,
+                                    )
+                                    Text(
+                                        text = if (canSelectTieBreak) {
+                                            stringResource(R.string.match_tiebreak_hint)
+                                        } else {
+                                            stringResource(R.string.match_tiebreak_disabled_hint)
+                                        },
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = if (tbActive) tbFg.copy(alpha = 0.85f) else tennisColors.textMuted,
+                                    )
+                                }
+                                if (tbActive) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Check,
+                                        contentDescription = null,
+                                        tint = tbFg,
+                                        modifier = Modifier.size(20.dp),
+                                    )
+                                }
+                            }
                         }
 
                         Row(
@@ -460,7 +626,10 @@ fun AddEditMatchScreen(
                             )
                             Switch(
                                 checked = markIncomplete,
-                                onCheckedChange = { markIncomplete = it },
+                                onCheckedChange = { checked ->
+                                    markIncomplete = checked
+                                    if (checked) decidedByTieBreak = false
+                                },
                                 colors = SwitchDefaults.colors(
                                     checkedThumbColor = tennisColors.onTennisGreen,
                                     checkedTrackColor = tennisColors.tennisGreen,
@@ -477,7 +646,7 @@ fun AddEditMatchScreen(
                 // Match Context (Date, Surface, Duration, Location, Notes, Rating)
                 Surface(
                     color = MaterialTheme.colorScheme.surface,
-                    shape = RoundedCornerShape(22.dp),
+                    shape = RoundedCornerShape(26.dp),
                     border = BorderStroke(1.dp, tennisColors.cardBorder),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
@@ -496,9 +665,10 @@ fun AddEditMatchScreen(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(10.dp),
                         ) {
-                            OutlinedButton(
+                            ExpressiveOutlinedButton(
                                 onClick = { showDatePicker = true },
-                                shape = RoundedCornerShape(14.dp),
+                                restingRadius = 18.dp,
+                                pressedRadius = 12.dp,
                                 border = BorderStroke(1.dp, tennisColors.cardBorder),
                                 colors = ButtonDefaults.outlinedButtonColors(
                                     containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
@@ -534,9 +704,10 @@ fun AddEditMatchScreen(
                                 }
                             }
 
-                            OutlinedButton(
+                            ExpressiveOutlinedButton(
                                 onClick = { showTimePicker = true },
-                                shape = RoundedCornerShape(14.dp),
+                                restingRadius = 18.dp,
+                                pressedRadius = 12.dp,
                                 border = BorderStroke(1.dp, tennisColors.cardBorder),
                                 colors = ButtonDefaults.outlinedButtonColors(
                                     containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
@@ -578,7 +749,10 @@ fun AddEditMatchScreen(
                             text = stringResource(R.string.match_surface_label),
                             style = MaterialTheme.typography.labelLarge,
                         )
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
                             CourtSurface.entries.forEach { option ->
                                 val label = when (option) {
                                     CourtSurface.HARD -> stringResource(R.string.surface_hard)
@@ -586,14 +760,10 @@ fun AddEditMatchScreen(
                                     CourtSurface.GRASS -> stringResource(R.string.surface_grass)
                                     CourtSurface.OTHER -> stringResource(R.string.surface_other)
                                 }
-                                FilterChip(
+                                ExpressiveChipButton(
                                     selected = surface == option,
                                     onClick = { surface = option },
-                                    label = { Text(label) },
-                                    colors = FilterChipDefaults.filterChipColors(
-                                        selectedContainerColor = tennisColors.tennisGreen,
-                                        selectedLabelColor = tennisColors.onTennisGreen,
-                                    ),
+                                    label = label,
                                 )
                             }
                         }
@@ -603,26 +773,21 @@ fun AddEditMatchScreen(
                             text = stringResource(R.string.match_duration_label),
                             style = MaterialTheme.typography.labelLarge,
                         )
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
                             listOf(30L, 60L, 90L, 120L).forEach { mins ->
-                                FilterChip(
+                                ExpressiveChipButton(
                                     selected = durationPreset == mins,
                                     onClick = { durationPreset = mins },
-                                    label = { Text("${mins}m") },
-                                    colors = FilterChipDefaults.filterChipColors(
-                                        selectedContainerColor = tennisColors.tennisGreen,
-                                        selectedLabelColor = tennisColors.onTennisGreen,
-                                    ),
+                                    label = "${mins}m",
                                 )
                             }
-                            FilterChip(
+                            ExpressiveChipButton(
                                 selected = durationPreset == -1L,
                                 onClick = { durationPreset = -1L },
-                                label = { Text(stringResource(R.string.match_duration_custom)) },
-                                colors = FilterChipDefaults.filterChipColors(
-                                    selectedContainerColor = tennisColors.tennisGreen,
-                                    selectedLabelColor = tennisColors.onTennisGreen,
-                                ),
+                                label = stringResource(R.string.match_duration_custom),
                             )
                         }
 
@@ -685,24 +850,28 @@ fun AddEditMatchScreen(
                     }
                 }
 
-                Button(
+                ExpressiveButton(
                     onClick = {
                         val resolvedOpp1Name = opp1?.fullName ?: existingMatch?.opponentName.orEmpty()
                         if (selectedOpponentId.isBlank() || resolvedOpp1Name.isBlank()) {
                             errorMsg = errOpponent
-                            return@Button
+                            return@ExpressiveButton
                         }
                         if (format == MatchFormat.DOUBLES) {
                             val tName = teammate?.fullName ?: existingMatch?.teammateName.orEmpty()
                             val o2Name = opp2?.fullName ?: existingMatch?.opponent2Name.orEmpty()
                             if (selectedTeammateId.isBlank() || selectedOpponent2Id.isBlank() || tName.isBlank() || o2Name.isBlank()) {
                                 errorMsg = errDoubles
-                                return@Button
+                                return@ExpressiveButton
+                            }
+                            if (listOf(selectedTeammateId, selectedOpponentId, selectedOpponent2Id).distinct().size != 3) {
+                                errorMsg = errDoublesDuplicate
+                                return@ExpressiveButton
                             }
                         }
                         if (sets.isEmpty()) {
                             errorMsg = errSets
-                            return@Button
+                            return@ExpressiveButton
                         }
                         val finalDuration = if (durationPreset > 0L) {
                             durationPreset
@@ -726,6 +895,7 @@ fun AddEditMatchScreen(
                                 finalDuration,
                                 location.trim().ifBlank { null },
                                 autoResult,
+                                decidedByTieBreak && canSelectTieBreak,
                                 sets.toList(),
                                 notes.trim().ifBlank { null },
                                 rating,
@@ -736,11 +906,8 @@ fun AddEditMatchScreen(
                         }
                     },
                     enabled = !isSaving,
-                    shape = RoundedCornerShape(18.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = tennisColors.tennisGreen,
-                        contentColor = tennisColors.onTennisGreen,
-                    ),
+                    restingRadius = 24.dp,
+                    pressedRadius = 14.dp,
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(56.dp)
@@ -782,7 +949,7 @@ fun AddEditMatchScreen(
         DatePickerDialog(
             onDismissRequest = { showDatePicker = false },
             confirmButton = {
-                TextButton(
+                ExpressiveTextButton(
                     onClick = {
                         datePickerState.selectedDateMillis?.let { utcMillis ->
                             val utcCal = Calendar.getInstance(TimeZone.getTimeZone("UTC")).apply {
@@ -804,7 +971,7 @@ fun AddEditMatchScreen(
                 }
             },
             dismissButton = {
-                TextButton(
+                ExpressiveTextButton(
                     onClick = { showDatePicker = false },
                     colors = ButtonDefaults.textButtonColors(contentColor = tennisColors.textMuted),
                 ) {
@@ -832,6 +999,7 @@ fun AddEditMatchScreen(
         )
         AlertDialog(
             onDismissRequest = { showTimePicker = false },
+            shape = RoundedCornerShape(28.dp),
             title = {
                 Text(
                     text = stringResource(R.string.match_time_label),
@@ -848,7 +1016,7 @@ fun AddEditMatchScreen(
                 }
             },
             confirmButton = {
-                TextButton(
+                ExpressiveTextButton(
                     onClick = {
                         val updatedLocal = Calendar.getInstance().apply {
                             timeInMillis = matchDateMillis
@@ -866,7 +1034,7 @@ fun AddEditMatchScreen(
                 }
             },
             dismissButton = {
-                TextButton(
+                ExpressiveTextButton(
                     onClick = { showTimePicker = false },
                     colors = ButtonDefaults.textButtonColors(contentColor = tennisColors.textMuted),
                 ) {
@@ -935,23 +1103,33 @@ private fun PlayerSelectorRow(
                 style = MaterialTheme.typography.labelLarge,
                 fontWeight = FontWeight.SemiBold,
             )
-            TextButton(onClick = { onCreateNew("") }) {
+            ExpressiveTextButton(
+                onClick = { onCreateNew("") },
+                colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onBackground),
+            ) {
                 Text(
                     text = stringResource(R.string.match_create_inline),
                     style = MaterialTheme.typography.labelLarge,
                     fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onBackground,
                 )
             }
         }
+        val triggerInteraction = remember { MutableInteractionSource() }
+        val triggerPressed by triggerInteraction.collectIsPressedAsState()
+        val triggerShape = rememberExpressiveShape(
+            pressed = triggerPressed,
+            restingRadius = 16.dp,
+            pressedRadius = 12.dp,
+        )
         Surface(
             color = MaterialTheme.colorScheme.surfaceVariant,
-            shape = RoundedCornerShape(14.dp),
+            shape = triggerShape,
             modifier = Modifier
                 .fillMaxWidth()
                 .height(50.dp)
-                .clip(RoundedCornerShape(14.dp))
-                .clickable {
+                .expressivePress(triggerInteraction, pressedScale = 0.98f)
+                .clip(triggerShape)
+                .clickable(interactionSource = triggerInteraction, indication = null) {
                     searchQuery = ""
                     showPickerSheet = true
                 }
@@ -1085,18 +1263,18 @@ private fun PlayerSelectorRow(
                             )
                         }
                     }
-                    TextButton(
+                    ExpressiveTextButton(
                         onClick = {
                             val prefill = searchQuery.trim()
                             showPickerSheet = false
                             onCreateNew(prefill)
                         },
+                        colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSurface),
                     ) {
                         Text(
                             text = stringResource(R.string.match_create_inline),
                             style = MaterialTheme.typography.labelLarge,
                             fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onSurface,
                         )
                     }
                 }
@@ -1163,17 +1341,14 @@ private fun PlayerSelectorRow(
                                 style = MaterialTheme.typography.titleSmall,
                                 fontWeight = FontWeight.SemiBold,
                             )
-                            Button(
+                            ExpressiveButton(
                                 onClick = {
                                     val prefill = searchQuery.trim()
                                     showPickerSheet = false
                                     onCreateNew(prefill)
                                 },
-                                shape = RoundedCornerShape(14.dp),
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = tennisColors.tennisGreen,
-                                    contentColor = tennisColors.onTennisGreen,
-                                ),
+                                restingRadius = 18.dp,
+                                pressedRadius = 12.dp,
                             ) {
                                 Text(
                                     text = if (searchQuery.isNotBlank()) {
@@ -1198,22 +1373,38 @@ private fun PlayerSelectorRow(
                         items(filteredPlayers, key = { it.id }) { player ->
                             val isSelected = selectedPlayer?.id == player.id
                             val otherRole = assignedRoleByPlayerId[player.id]
+                            val rowEnabled = otherRole == null || isSelected
+                            val rowInteraction = remember { MutableInteractionSource() }
+                            val rowPressed by rowInteraction.collectIsPressedAsState()
+                            val rowShape = rememberExpressiveShape(
+                                pressed = rowPressed && rowEnabled,
+                                selected = isSelected,
+                                restingRadius = 18.dp,
+                                selectedRadius = 14.dp,
+                                pressedRadius = 11.dp,
+                            )
                             Surface(
-                                color = if (isSelected) {
-                                    tennisColors.tennisGreenSoft
-                                } else {
-                                    MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
+                                color = when {
+                                    isSelected -> tennisColors.tennisGreenSoft
+                                    !rowEnabled -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.25f)
+                                    else -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
                                 },
-                                shape = RoundedCornerShape(16.dp),
+                                shape = rowShape,
                                 border = BorderStroke(
                                     width = if (isSelected) 1.5.dp else 1.dp,
                                     color = if (isSelected) tennisColors.tennisGreen else tennisColors.cardBorder,
                                 ),
                                 modifier = Modifier
                                     .fillMaxWidth()
+                                    .alpha(if (rowEnabled) 1f else 0.48f)
                                     .minimumInteractiveComponentSize()
-                                    .clip(RoundedCornerShape(16.dp))
-                                    .clickable {
+                                    .expressivePress(rowInteraction, pressedScale = if (rowEnabled) 0.98f else 1f)
+                                    .clip(rowShape)
+                                    .clickable(
+                                        enabled = rowEnabled,
+                                        interactionSource = rowInteraction,
+                                        indication = null,
+                                    ) {
                                         onSelect(player)
                                         showPickerSheet = false
                                     }
@@ -1254,16 +1445,8 @@ private fun PlayerSelectorRow(
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis,
                                         )
-                                        val handLabel = when (player.handEnum) {
-                                            DominantHand.RIGHT -> stringResource(R.string.hand_right)
-                                            DominantHand.LEFT -> stringResource(R.string.hand_left)
-                                            DominantHand.UNKNOWN -> null
-                                        }
-                                        val subtitle = listOfNotNull(
-                                            player.club?.takeIf { it.isNotBlank() },
-                                            handLabel,
-                                        ).joinToString(" · ")
-                                        if (subtitle.isNotEmpty()) {
+                                        val subtitle = player.club?.takeIf { it.isNotBlank() }
+                                        if (!subtitle.isNullOrEmpty()) {
                                             Text(
                                                 text = subtitle,
                                                 style = MaterialTheme.typography.bodySmall,
@@ -1280,7 +1463,7 @@ private fun PlayerSelectorRow(
                                             border = BorderStroke(1.dp, tennisColors.cardBorder),
                                         ) {
                                             Text(
-                                                text = otherRole,
+                                                text = stringResource(R.string.match_player_already_selected, otherRole),
                                                 style = MaterialTheme.typography.labelSmall,
                                                 color = tennisColors.textMuted,
                                                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
@@ -1400,14 +1583,22 @@ private fun GameStepper(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
+            val decInteraction = remember { MutableInteractionSource() }
+            val decPressed by decInteraction.collectIsPressedAsState()
+            val decShape = rememberExpressiveShape(
+                pressed = decPressed,
+                restingRadius = 20.dp,
+                pressedRadius = 11.dp,
+            )
             Surface(
                 color = MaterialTheme.colorScheme.surface,
-                shape = CircleShape,
+                shape = decShape,
                 border = BorderStroke(1.dp, tennisColors.cardBorder),
                 modifier = Modifier
                     .size(40.dp)
-                    .clip(CircleShape)
-                    .clickable(onClick = onDecrement),
+                    .expressivePress(decInteraction, pressedScale = 0.88f)
+                    .clip(decShape)
+                    .clickable(interactionSource = decInteraction, indication = null, onClick = onDecrement),
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Icon(
@@ -1424,13 +1615,21 @@ private fun GameStepper(
                 fontWeight = FontWeight.Bold,
                 modifier = Modifier.padding(horizontal = 6.dp),
             )
+            val incInteraction = remember { MutableInteractionSource() }
+            val incPressed by incInteraction.collectIsPressedAsState()
+            val incShape = rememberExpressiveShape(
+                pressed = incPressed,
+                restingRadius = 20.dp,
+                pressedRadius = 11.dp,
+            )
             Surface(
                 color = tennisColors.tennisGreen,
-                shape = CircleShape,
+                shape = incShape,
                 modifier = Modifier
                     .size(40.dp)
-                    .clip(CircleShape)
-                    .clickable(onClick = onIncrement),
+                    .expressivePress(incInteraction, pressedScale = 0.88f)
+                    .clip(incShape)
+                    .clickable(interactionSource = incInteraction, indication = null, onClick = onIncrement),
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Icon(
