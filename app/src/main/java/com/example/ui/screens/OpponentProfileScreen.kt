@@ -168,7 +168,8 @@ fun OpponentProfileScreen(
                                         Text(
                                             text = club,
                                             style = MaterialTheme.typography.bodyMedium,
-                                            color = tennisColors.textMuted,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         )
                                     }
                                 }
@@ -248,7 +249,7 @@ fun OpponentProfileScreen(
                                         contentColor = MaterialTheme.colorScheme.onSurface,
                                     ),
                                 ) {
-                                    Text(stringResource(R.string.match_detail_edit), fontWeight = FontWeight.SemiBold)
+                                    Text(stringResource(R.string.match_detail_edit), fontWeight = FontWeight.Bold)
                                 }
                             }
                             Text(
@@ -315,7 +316,6 @@ private fun MetricCell(
     value: String,
     valueColor: androidx.compose.ui.graphics.Color = MaterialTheme.colorScheme.onSurface,
 ) {
-    val tennisColors = LocalTennisColors.current
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Text(
             text = value,
@@ -326,7 +326,8 @@ private fun MetricCell(
         Text(
             text = label,
             style = MaterialTheme.typography.labelMedium,
-            color = tennisColors.textMuted,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
 }

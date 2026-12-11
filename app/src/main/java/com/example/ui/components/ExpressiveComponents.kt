@@ -240,7 +240,7 @@ fun ExpressiveChipButton(
             Text(
                 text = label,
                 style = MaterialTheme.typography.labelLarge,
-                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,
                 color = fgColor,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,

@@ -22,8 +22,10 @@ import com.example.data.model.AppTheme
 import com.example.data.model.CourtSurface
 import com.example.data.model.DominantHand
 import com.example.data.model.MatchFormat
+import com.example.data.model.MatchRecord
 import com.example.data.model.MatchResult
 import com.example.data.model.MatchSetItem
+import com.example.data.model.formatFirstAndLastInitial
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -239,9 +241,11 @@ class ExampleRobolectricTest {
     }
 
     @Test
-    fun `json backup parser sanitizes unsafe route ids and caps excessive sets`() {
-        val excessiveSetsJson = (1..25).joinToString(",") { idx ->
-            """{"setNumber":$idx,"userGames":6,"opponentGames":4}"""
+    fun `json backup parser sanitizes unsafe route ids and caps excessive sets and points`() {
+        val excessiveSetsJson = (1..10).joinToString(",") { idx ->
+            val userPts = if (idx == 1) 95 else 6
+            val oppPts = if (idx == 1) -3 else 4
+            """{"setNumber":$idx,"userGames":$userPts,"opponentGames":$oppPts}"""
         }
         val maliciousBackup = """
             {
@@ -285,9 +289,28 @@ class ExampleRobolectricTest {
         assertEquals("safe-teammate", match.teammateId)
         assertEquals(null, match.opponent2Id)
         assertEquals("TENNIS", match.sport)
-        assertEquals(20, match.sets.size)
+        assertEquals(5, match.sets.size)
         assertEquals(1L, match.sets.first().setNumber)
-        assertEquals(20L, match.sets.last().setNumber)
+        assertEquals(70L, match.sets.first().userGames)
+        assertEquals(0L, match.sets.first().opponentGames)
+        assertEquals(5L, match.sets.last().setNumber)
+    }
+
+    @Test
+    fun `doubles displayTitle uses FirstName LastInitial format`() {
+        val doublesMatch = MatchRecord(
+            id = "m1",
+            format = MatchFormat.DOUBLES.name,
+            opponentName = "Juan Perez",
+            teammateName = "Francesco Capasso",
+            opponent2Name = "Tomás Alcaraz",
+        )
+        assertEquals(
+            "Gilberto T. / Francesco C. vs Juan P. / Tomás A.",
+            doublesMatch.displayTitle("Gilberto Torres"),
+        )
+        assertEquals("Carlos", formatFirstAndLastInitial("  carlos  "))
+        assertEquals("Juan F.", formatFirstAndLastInitial("Juan Carlos Ferrero"))
     }
 
     @Test

@@ -73,6 +73,7 @@ fun StatsScreen(
                 Text(
                     text = stringResource(R.string.stats_title),
                     style = MaterialTheme.typography.headlineLarge,
+                    fontWeight = FontWeight.Bold,
                 )
             }
 
@@ -291,7 +292,6 @@ private fun StatMiniBlock(
     value: String,
     color: Color = MaterialTheme.colorScheme.onSurface,
 ) {
-    val tennisColors = LocalTennisColors.current
     Column {
         Text(
             text = value,
@@ -302,7 +302,8 @@ private fun StatMiniBlock(
         Text(
             text = label,
             style = MaterialTheme.typography.labelMedium,
-            color = tennisColors.textMuted,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
 }
@@ -339,12 +340,13 @@ private fun SurfaceBarRow(perf: SurfacePerformance) {
             Text(
                 text = surfaceTitle(perf.surface),
                 style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold,
+                fontWeight = FontWeight.Bold,
             )
             Text(
                 text = "${perf.winRatePercent}% · ${perf.wins}W / ${perf.losses}L",
                 style = MaterialTheme.typography.bodyMedium,
-                color = tennisColors.textMuted,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurface,
             )
         }
         Box(
@@ -373,7 +375,6 @@ private fun AnalyticsTile(
     value: String,
     modifier: Modifier = Modifier,
 ) {
-    val tennisColors = LocalTennisColors.current
     Surface(
         color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
         shape = RoundedCornerShape(16.dp),
@@ -387,11 +388,13 @@ private fun AnalyticsTile(
                 text = value,
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurface,
             )
             Text(
                 text = label,
                 style = MaterialTheme.typography.labelSmall,
-                color = tennisColors.textMuted,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
     }
@@ -404,7 +407,6 @@ private fun AnalyticsOpponentRow(
     detail: String,
     onClick: () -> Unit,
 ) {
-    val tennisColors = LocalTennisColors.current
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
     val rowShape = rememberExpressiveShape(
@@ -427,13 +429,23 @@ private fun AnalyticsOpponentRow(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column {
-                Text(label, style = MaterialTheme.typography.labelSmall, color = tennisColors.textMuted)
-                Text(name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                Text(
+                    text = label,
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Text(
+                    text = name,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
             }
             Text(
                 text = detail,
                 style = MaterialTheme.typography.labelLarge,
-                fontWeight = FontWeight.SemiBold,
+                fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onSurface,
             )
         }
@@ -473,7 +485,8 @@ private fun ActivityBreakdownCard(
                     Text(
                         text = period.label,
                         style = MaterialTheme.typography.labelMedium,
-                        color = tennisColors.textMuted,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.widthIn(min = 70.dp),
                     )
                     Box(
@@ -494,7 +507,8 @@ private fun ActivityBreakdownCard(
                     Text(
                         text = "${period.matches} (${period.wins}W)",
                         style = MaterialTheme.typography.labelMedium,
-                        fontWeight = FontWeight.SemiBold,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurface,
                     )
                 }
             }

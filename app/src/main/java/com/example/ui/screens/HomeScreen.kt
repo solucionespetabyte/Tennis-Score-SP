@@ -121,6 +121,7 @@ fun HomeScreen(
                             }
                         },
                         style = MaterialTheme.typography.headlineLarge,
+                        fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onBackground,
                     )
                 }
@@ -285,7 +286,6 @@ private fun RecordStatItem(
     value: String,
     valueColor: androidx.compose.ui.graphics.Color,
 ) {
-    val tennisColors = LocalTennisColors.current
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Text(
             text = value,
@@ -296,7 +296,8 @@ private fun RecordStatItem(
         Text(
             text = label,
             style = MaterialTheme.typography.labelMedium,
-            color = tennisColors.textMuted,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
 }
@@ -326,7 +327,7 @@ private fun SectionHeaderRow(
             Text(
                 text = actionLabel,
                 style = MaterialTheme.typography.labelLarge,
-                fontWeight = FontWeight.SemiBold,
+                fontWeight = FontWeight.Bold,
             )
         }
     }
@@ -369,13 +370,14 @@ private fun EmptyNoticeCard(
                 Text(
                     text = title,
                     style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
+                    fontWeight = FontWeight.Bold,
                 )
                 if (subtitle.isNotEmpty()) {
                     Text(
                         text = subtitle,
                         style = MaterialTheme.typography.bodyMedium,
-                        color = tennisColors.textMuted,
+                        fontWeight = FontWeight.Medium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
             }

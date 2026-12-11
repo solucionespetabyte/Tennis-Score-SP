@@ -101,28 +101,40 @@ object TennisAnalytics {
         val vsMatches = allMatches
             .filter { !it.archived && (it.opponentId == opponent.id || it.opponent2Id == opponent.id) }
             .sortedByDescending { it.matchDateMillis }
+        return computeHeadToHeadFromSorted(opponent, vsMatches)
+    }
 
-        val wins = vsMatches.count { it.resultEnum == MatchResult.WON }
-        val losses = vsMatches.count { it.resultEnum == MatchResult.LOST }
+    private fun computeHeadToHeadFromSorted(
+        opponent: Opponent,
+        vsMatches: List<MatchRecord>,
+    ): HeadToHeadSummary {
+        var wins = 0
+        var losses = 0
+        var streakCount = 0
+        var streakType: MatchResult? = null
+        var streakClosed = false
+
+        for (m in vsMatches) {
+            val res = m.resultEnum
+            if (res == MatchResult.WON) wins++
+            else if (res == MatchResult.LOST) losses++
+
+            if (!streakClosed && res != MatchResult.TIED && res != MatchResult.INCOMPLETE) {
+                if (streakType == null) {
+                    streakType = res
+                    streakCount = 1
+                } else if (streakType == res) {
+                    streakCount++
+                } else {
+                    streakClosed = true
+                }
+            }
+        }
+
         val ties = vsMatches.size - wins - losses
         val decided = wins + losses
         val winRate = if (decided > 0) ((wins.toFloat() / decided.toFloat()) * 100f).roundToInt() else 0
         val lastMillis = vsMatches.firstOrNull()?.matchDateMillis
-
-        var streakCount = 0
-        var streakType: MatchResult? = null
-        for (m in vsMatches) {
-            val res = m.resultEnum
-            if (res == MatchResult.TIED || res == MatchResult.INCOMPLETE) continue
-            if (streakType == null) {
-                streakType = res
-                streakCount = 1
-            } else if (streakType == res) {
-                streakCount++
-            } else {
-                break
-            }
-        }
         val streakLabel = when (streakType) {
             MatchResult.WON -> "W$streakCount"
             MatchResult.LOST -> "L$streakCount"
@@ -183,7 +195,20 @@ object TennisAnalytics {
             }
         }
 
-        val h2hList = opponents.map { computeHeadToHead(it, active) }.filter { it.totalMatches > 0 }
+        val matchesByOpponentId = HashMap<String, MutableList<MatchRecord>>(opponents.size)
+        for (m in active) {
+            if (m.opponentId.isNotEmpty()) {
+                matchesByOpponentId.getOrPut(m.opponentId) { mutableListOf() }.add(m)
+            }
+            val opp2 = m.opponent2Id
+            if (!opp2.isNullOrEmpty() && opp2 != m.opponentId) {
+                matchesByOpponentId.getOrPut(opp2) { mutableListOf() }.add(m)
+            }
+        }
+        val h2hList = opponents.mapNotNull { opp ->
+            val vs = matchesByOpponentId[opp.id] ?: return@mapNotNull null
+            computeHeadToHeadFromSorted(opp, vs)
+        }
         val mostPlayed = h2hList.maxByOrNull { it.totalMatches }
         val mostDefeated = h2hList.filter { it.wins > 0 }.maxByOrNull { it.wins }
         val toughest = h2hList.filter { it.losses > 0 }.maxWithOrNull(
@@ -201,7 +226,7 @@ object TennisAnalytics {
         } else null
 
         val avgDuration = if (active.isNotEmpty()) {
-            active.map { it.durationMinutes }.average().roundToInt()
+            (active.sumOf { it.durationMinutes }.toDouble() / active.size.toDouble()).roundToInt()
         } else 0
 
         val cal = Calendar.getInstance()

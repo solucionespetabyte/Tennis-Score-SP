@@ -52,8 +52,7 @@ fun attemptAutoSignIn(
         .addCredentialOption(googleIdOption)
         .build()
     val activity = context.findActivity()
-    val launchScope = (activity as? ComponentActivity)?.lifecycleScope ?: scope
-    launchScope.launch {
+    scope.launch {
         try {
             val cred = credentialManager.getCredential(activity ?: context, request).credential
             if (cred is CustomCredential && cred.type == TYPE_GOOGLE_ID_TOKEN_CREDENTIAL) {

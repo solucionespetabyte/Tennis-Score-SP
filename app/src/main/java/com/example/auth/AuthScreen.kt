@@ -1,6 +1,5 @@
 package com.example.auth
 
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -50,11 +49,12 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.credentials.CredentialManager
+import coil.compose.AsyncImage
+import coil.request.ImageRequest
 import com.example.R
 import com.example.ui.components.ExpressiveButton
 import com.example.ui.theme.LocalTennisColors
@@ -108,8 +108,13 @@ fun AuthScreen(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
-                        Image(
-                            painter = painterResource(id = R.drawable.img_launcher_art),
+                        AsyncImage(
+                            model = remember(context) {
+                                ImageRequest.Builder(context)
+                                    .data(R.drawable.img_launcher_art)
+                                    .allowRgb565(true)
+                                    .build()
+                            },
                             contentDescription = stringResource(R.string.app_name),
                             contentScale = ContentScale.Crop,
                             modifier = Modifier
@@ -131,8 +136,13 @@ fun AuthScreen(
                             .clip(RoundedCornerShape(28.dp))
                             .border(1.dp, tennisColors.cardBorder, RoundedCornerShape(28.dp)),
                     ) {
-                        Image(
-                            painter = painterResource(id = R.drawable.img_court_hero),
+                        AsyncImage(
+                            model = remember(context) {
+                                ImageRequest.Builder(context)
+                                    .data(R.drawable.img_court_hero)
+                                    .allowRgb565(true)
+                                    .build()
+                            },
                             contentDescription = "Tennis court illustration",
                             modifier = Modifier.fillMaxSize(),
                             contentScale = ContentScale.Crop,
@@ -168,12 +178,13 @@ fun AuthScreen(
                         Text(
                             text = stringResource(R.string.auth_headline),
                             style = MaterialTheme.typography.headlineLarge,
+                            fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onBackground,
                         )
                         Text(
                             text = stringResource(R.string.auth_subtitle),
                             style = MaterialTheme.typography.bodyLarge,
-                            color = tennisColors.textMuted,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
 
@@ -283,6 +294,7 @@ private fun AuthFeatureChip(icon: ImageVector, label: String) {
             Text(
                 text = label,
                 style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onSurface,
             )
         }

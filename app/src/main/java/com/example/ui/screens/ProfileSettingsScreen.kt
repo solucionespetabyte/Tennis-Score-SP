@@ -325,7 +325,8 @@ fun ProfileSettingsScreen(
                             Text(
                                 text = stringResource(R.string.profile_name),
                                 style = MaterialTheme.typography.labelLarge,
-                                color = tennisColors.textMuted,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                             TextField(
                                 value = name,
@@ -349,7 +350,8 @@ fun ProfileSettingsScreen(
                                 Text(
                                     text = stringResource(R.string.profile_email),
                                     style = MaterialTheme.typography.labelLarge,
-                                    color = tennisColors.textMuted,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                                 Surface(
                                     color = MaterialTheme.colorScheme.surfaceVariant,
@@ -359,6 +361,7 @@ fun ProfileSettingsScreen(
                                     Text(
                                         text = displayEmail,
                                         style = MaterialTheme.typography.bodyLarge,
+                                        fontWeight = FontWeight.SemiBold,
                                         color = MaterialTheme.colorScheme.onSurface,
                                         modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
                                     )
@@ -370,12 +373,13 @@ fun ProfileSettingsScreen(
                             Text(
                                 text = stringResource(R.string.profile_connected_sign_in),
                                 style = MaterialTheme.typography.labelLarge,
-                                color = tennisColors.textMuted,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                             Text(
                                 text = stringResource(R.string.profile_connected_google),
                                 style = MaterialTheme.typography.bodyLarge,
-                                fontWeight = FontWeight.Medium,
+                                fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.onSurface,
                             )
                         }
@@ -403,12 +407,13 @@ fun ProfileSettingsScreen(
                                 Text(
                                     text = stringResource(R.string.profile_age_optional),
                                     style = MaterialTheme.typography.labelLarge,
-                                    color = tennisColors.textMuted,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                                 Text(
                                     text = age?.toString() ?: stringResource(R.string.profile_age_not_set),
                                     style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.SemiBold,
+                                    fontWeight = FontWeight.Bold,
                                     color = MaterialTheme.colorScheme.onSurface,
                                 )
                             }
@@ -423,7 +428,8 @@ fun ProfileSettingsScreen(
                             Text(
                                 text = stringResource(R.string.profile_hand),
                                 style = MaterialTheme.typography.labelLarge,
-                                color = tennisColors.textMuted,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                             SettingsSegmentedBar(
                                 options = DominantHand.entries,
@@ -486,7 +492,8 @@ fun ProfileSettingsScreen(
                         Text(
                             text = stringResource(R.string.profile_default_surface),
                             style = MaterialTheme.typography.labelLarge,
-                            color = tennisColors.textMuted,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                         SettingsSegmentedBar(
                             options = CourtSurface.entries,
@@ -533,7 +540,7 @@ fun ProfileSettingsScreen(
                                 Text(
                                     text = stringResource(R.string.profile_recently_deleted),
                                     style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.SemiBold,
+                                    fontWeight = FontWeight.Bold,
                                     color = MaterialTheme.colorScheme.onSurface,
                                 )
                                 if (recentlyDeletedCount > 0) {
@@ -703,7 +710,7 @@ fun ProfileSettingsScreen(
                         Text(
                             text = stringResource(R.string.profile_sign_out),
                             style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.SemiBold,
+                            fontWeight = FontWeight.Bold,
                         )
                     }
 
@@ -726,7 +733,7 @@ fun ProfileSettingsScreen(
                         Text(
                             text = stringResource(R.string.profile_delete_account),
                             style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.SemiBold,
+                            fontWeight = FontWeight.Bold,
                         )
                     }
                 }
@@ -862,7 +869,7 @@ private fun SettingsSectionBlock(
             style = MaterialTheme.typography.labelMedium,
             fontWeight = FontWeight.Bold,
             letterSpacing = 0.8.sp,
-            color = tennisColors.textMuted,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(horizontal = 4.dp),
         )
         Surface(
@@ -886,7 +893,6 @@ private fun <T> SettingsSegmentedBar(
     labelFor: @Composable (T) -> String,
     onSelect: (T) -> Unit,
 ) {
-    val tennisColors = LocalTennisColors.current
     Surface(
         color = MaterialTheme.colorScheme.surfaceVariant,
         shape = RoundedCornerShape(18.dp),
@@ -913,7 +919,7 @@ private fun <T> SettingsSegmentedBar(
                     label = "seg_bg",
                 )
                 val segFg by animateColorAsState(
-                    targetValue = if (isSelected) MaterialTheme.colorScheme.onPrimary else tennisColors.textMuted,
+                    targetValue = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
                     animationSpec = expressiveEffectSpring(),
                     label = "seg_fg",
                 )
@@ -933,7 +939,7 @@ private fun <T> SettingsSegmentedBar(
                         Text(
                             text = labelFor(option),
                             style = MaterialTheme.typography.labelLarge,
-                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
                             color = segFg,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
@@ -966,7 +972,7 @@ private fun AboutLinkRow(
         Text(
             text = label,
             style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.Medium,
+            fontWeight = FontWeight.Bold,
             color = MaterialTheme.colorScheme.onSurface,
         )
         Icon(
@@ -1027,13 +1033,13 @@ private fun BackupActionRow(
                 Text(
                     text = title,
                     style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
+                    fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onSurface,
                 )
                 Text(
                     text = subtitle,
                     style = MaterialTheme.typography.bodySmall,
-                    color = tennisColors.textMuted,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
         }

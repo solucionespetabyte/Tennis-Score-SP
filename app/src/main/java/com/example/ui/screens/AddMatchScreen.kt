@@ -88,16 +88,20 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.data.model.CourtSurface
+import com.example.data.model.MAX_POINTS_PER_SET
+import com.example.data.model.MAX_SETS_PER_MATCH
 import com.example.data.model.MatchFormat
 import com.example.data.model.MatchRecord
 import com.example.data.model.MatchResult
 import com.example.data.model.MatchSetItem
 import com.example.data.model.Opponent
 import com.example.data.model.TennisAnalytics
+import com.example.data.model.formatFirstAndLastInitial
 import com.example.ui.components.ExpressiveButton
 import com.example.ui.components.ExpressiveChipButton
 import com.example.ui.components.ExpressiveOutlinedButton
@@ -158,7 +162,18 @@ fun AddEditMatchScreen(
     val sets = remember(existingMatch) {
         mutableStateListOf<MatchSetItem>().apply {
             if (existingMatch != null && existingMatch.sets.isNotEmpty()) {
-                addAll(existingMatch.sets.sortedBy { it.setNumber })
+                addAll(
+                    existingMatch.sets
+                        .sortedBy { it.setNumber }
+                        .take(MAX_SETS_PER_MATCH)
+                        .mapIndexed { idx, s ->
+                            s.copy(
+                                setNumber = (idx + 1).toLong(),
+                                userGames = s.userGames.coerceIn(0L, MAX_POINTS_PER_SET),
+                                opponentGames = s.opponentGames.coerceIn(0L, MAX_POINTS_PER_SET),
+                            )
+                        }
+                )
             } else {
                 add(MatchSetItem(setNumber = 1L, userGames = 0L, opponentGames = 0L))
             }
@@ -178,11 +193,11 @@ fun AddEditMatchScreen(
         mutableStateOf(existingMatch?.matchDateMillis?.takeIf { it > 0L } ?: System.currentTimeMillis())
     }
     var durationPreset by remember(existingMatch) {
-        val dur = existingMatch?.durationMinutes ?: 60L
+        val dur = existingMatch?.durationMinutes ?: 30L
         mutableStateOf(if (dur in listOf(30L, 60L, 90L, 120L)) dur else -1L)
     }
     var customDurationText by remember(existingMatch) {
-        val dur = existingMatch?.durationMinutes ?: 60L
+        val dur = existingMatch?.durationMinutes ?: 30L
         mutableStateOf(if (dur in listOf(30L, 60L, 90L, 120L)) "" else dur.toString())
     }
     var location by remember(existingMatch) { mutableStateOf(existingMatch?.location ?: "") }
@@ -417,24 +432,20 @@ fun AddEditMatchScreen(
                                 testTag = "select_opponent_2",
                             )
 
-                            // Live Doubles G/A vs F/R preview
-                            val uInit = userDisplayName.trim().firstOrNull()?.uppercaseChar() ?: 'Y'
-                            val tInit = teammate?.firstName?.firstOrNull()?.uppercaseChar() ?: '?'
-                            val o1Init = opp1?.firstName?.firstOrNull()?.uppercaseChar() ?: '?'
-                            val o2Init = opp2?.firstName?.firstOrNull()?.uppercaseChar() ?: '?'
-                            val youShort = userDisplayName.trim().split(" ").firstOrNull().orEmpty().ifBlank { "You" }
-                            val tShort = teammate?.firstName ?: "?"
-                            val o1Short = opp1?.firstName ?: "?"
-                            val o2Short = opp2?.firstName ?: "?"
+                            // Live Doubles FirstName L. preview
+                            val youShort = formatFirstAndLastInitial(userDisplayName, fallback = stringResource(R.string.match_you))
+                            val tShort = formatFirstAndLastInitial(teammate?.fullName.orEmpty(), fallback = "?")
+                            val o1Short = formatFirstAndLastInitial(opp1?.fullName.orEmpty(), fallback = "?")
+                            val o2Short = formatFirstAndLastInitial(opp2?.fullName.orEmpty(), fallback = "?")
                             Surface(
                                 color = tennisColors.tennisGreenSoft,
                                 shape = RoundedCornerShape(14.dp),
                                 modifier = Modifier.fillMaxWidth(),
                             ) {
                                 Text(
-                                    text = "$uInit/$tInit vs $o1Init/$o2Init ($youShort / $tShort vs $o1Short / $o2Short)",
+                                    text = "$youShort / $tShort vs $o1Short / $o2Short",
                                     style = MaterialTheme.typography.labelLarge,
-                                    fontWeight = FontWeight.SemiBold,
+                                    fontWeight = FontWeight.Bold,
                                     color = MaterialTheme.colorScheme.onPrimaryContainer,
                                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
                                 )
@@ -459,11 +470,28 @@ fun AddEditMatchScreen(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Text(
-                                text = stringResource(R.string.match_sets_label),
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold,
-                            )
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.match_sets_label),
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold,
+                                )
+                                Surface(
+                                    color = MaterialTheme.colorScheme.surfaceVariant,
+                                    shape = CircleShape,
+                                ) {
+                                    Text(
+                                        text = "${sets.size}/$MAX_SETS_PER_MATCH",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                                    )
+                                }
+                            }
                             ResultBadge(autoResult)
                         }
 
@@ -476,10 +504,10 @@ fun AddEditMatchScreen(
                                 oppGames = setItem.opponentGames,
                                 canRemove = sets.size > 1,
                                 onUserGamesChange = { newVal ->
-                                    sets[index] = setItem.copy(userGames = newVal.coerceIn(0L, 99L))
+                                    sets[index] = setItem.copy(userGames = newVal.coerceIn(0L, MAX_POINTS_PER_SET))
                                 },
                                 onOppGamesChange = { newVal ->
-                                    sets[index] = setItem.copy(opponentGames = newVal.coerceIn(0L, 99L))
+                                    sets[index] = setItem.copy(opponentGames = newVal.coerceIn(0L, MAX_POINTS_PER_SET))
                                 },
                                 onRemove = {
                                     if (sets.size > 1) sets.removeAt(index)
@@ -487,23 +515,46 @@ fun AddEditMatchScreen(
                             )
                         }
 
+                        val canAddSet = sets.size < MAX_SETS_PER_MATCH
                         ExpressiveOutlinedButton(
                             onClick = {
-                                sets.add(MatchSetItem(setNumber = (sets.size + 1).toLong(), userGames = 0L, opponentGames = 0L))
+                                if (sets.size < MAX_SETS_PER_MATCH) {
+                                    sets.add(MatchSetItem(setNumber = (sets.size + 1).toLong(), userGames = 0L, opponentGames = 0L))
+                                }
                             },
+                            enabled = canAddSet,
                             restingRadius = 20.dp,
                             pressedRadius = 12.dp,
-                            border = BorderStroke(1.dp, tennisColors.cardBorder),
+                            border = BorderStroke(
+                                1.dp,
+                                if (canAddSet) tennisColors.cardBorder else tennisColors.cardBorder.copy(alpha = 0.5f),
+                            ),
                             colors = ButtonDefaults.outlinedButtonColors(
-                                containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+                                containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = if (canAddSet) 0.45f else 0.2f),
                                 contentColor = MaterialTheme.colorScheme.onSurface,
+                                disabledContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.2f),
+                                disabledContentColor = tennisColors.textMuted,
                             ),
                             modifier = Modifier.fillMaxWidth().testTag("add_set_button"),
                         ) {
                             Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text(stringResource(R.string.match_add_set), fontWeight = FontWeight.SemiBold)
+                            Text(
+                                text = if (canAddSet) {
+                                    stringResource(R.string.match_add_set)
+                                } else {
+                                    stringResource(R.string.match_sets_max_reached)
+                                },
+                                fontWeight = FontWeight.Bold,
+                            )
                         }
+
+                        Text(
+                            text = stringResource(R.string.match_sets_limit_hint),
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
 
                         // Tie-break win/loss toggle button (disabled when 6-6, tied, or incomplete)
                         val tbActive = decidedByTieBreak && canSelectTieBreak
@@ -622,7 +673,7 @@ fun AddEditMatchScreen(
                             Text(
                                 text = stringResource(R.string.match_status_incomplete),
                                 style = MaterialTheme.typography.bodyMedium,
-                                fontWeight = FontWeight.Medium,
+                                fontWeight = FontWeight.Bold,
                             )
                             Switch(
                                 checked = markIncomplete,
@@ -691,12 +742,13 @@ fun AddEditMatchScreen(
                                     Text(
                                         text = stringResource(R.string.match_date_label),
                                         style = MaterialTheme.typography.labelSmall,
-                                        color = tennisColors.textMuted,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
                                     Text(
                                         text = formatMatchDate(matchDateMillis),
                                         style = MaterialTheme.typography.bodyMedium,
-                                        fontWeight = FontWeight.SemiBold,
+                                        fontWeight = FontWeight.Bold,
                                         color = MaterialTheme.colorScheme.onSurface,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis,
@@ -730,12 +782,13 @@ fun AddEditMatchScreen(
                                     Text(
                                         text = stringResource(R.string.match_time_label),
                                         style = MaterialTheme.typography.labelSmall,
-                                        color = tennisColors.textMuted,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
                                     Text(
                                         text = formatMatchTime(matchDateMillis),
                                         style = MaterialTheme.typography.bodyMedium,
-                                        fontWeight = FontWeight.SemiBold,
+                                        fontWeight = FontWeight.Bold,
                                         color = MaterialTheme.colorScheme.onSurface,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis,
@@ -748,6 +801,7 @@ fun AddEditMatchScreen(
                         Text(
                             text = stringResource(R.string.match_surface_label),
                             style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.Bold,
                         )
                         FlowRow(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -772,6 +826,7 @@ fun AddEditMatchScreen(
                         Text(
                             text = stringResource(R.string.match_duration_label),
                             style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.Bold,
                         )
                         FlowRow(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -827,6 +882,7 @@ fun AddEditMatchScreen(
                         Text(
                             text = stringResource(R.string.match_rating_label),
                             style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.Bold,
                         )
                         RatingPickerRow(
                             selectedRating = rating,
@@ -876,7 +932,7 @@ fun AddEditMatchScreen(
                         val finalDuration = if (durationPreset > 0L) {
                             durationPreset
                         } else {
-                            (customDurationText.toLongOrNull() ?: 60L).coerceIn(1L, 600L)
+                            (customDurationText.toLongOrNull() ?: 30L).coerceIn(1L, 600L)
                         }
 
                         isSaving = true
@@ -1101,7 +1157,7 @@ private fun PlayerSelectorRow(
             Text(
                 text = label,
                 style = MaterialTheme.typography.labelLarge,
-                fontWeight = FontWeight.SemiBold,
+                fontWeight = FontWeight.Bold,
             )
             ExpressiveTextButton(
                 onClick = { onCreateNew("") },
@@ -1149,6 +1205,7 @@ private fun PlayerSelectorRow(
                 Text(
                     text = selectedPlayer?.fullName ?: fallbackName ?: placeholder,
                     style = MaterialTheme.typography.bodyLarge,
+                    fontWeight = if (hasSelection) FontWeight.Bold else FontWeight.Medium,
                     color = if (hasSelection) {
                         MaterialTheme.colorScheme.onSurface
                     } else {
@@ -1570,6 +1627,8 @@ private fun GameStepper(
     onIncrement: () -> Unit,
 ) {
     val tennisColors = LocalTennisColors.current
+    val canDecrement = value > 0L
+    val canIncrement = value < MAX_POINTS_PER_SET
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(4.dp),
@@ -1577,7 +1636,8 @@ private fun GameStepper(
         Text(
             text = label,
             style = MaterialTheme.typography.labelSmall,
-            color = tennisColors.textMuted,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Row(
             verticalAlignment = Alignment.CenterVertically,
@@ -1586,7 +1646,7 @@ private fun GameStepper(
             val decInteraction = remember { MutableInteractionSource() }
             val decPressed by decInteraction.collectIsPressedAsState()
             val decShape = rememberExpressiveShape(
-                pressed = decPressed,
+                pressed = decPressed && canDecrement,
                 restingRadius = 20.dp,
                 pressedRadius = 11.dp,
             )
@@ -1596,9 +1656,15 @@ private fun GameStepper(
                 border = BorderStroke(1.dp, tennisColors.cardBorder),
                 modifier = Modifier
                     .size(40.dp)
-                    .expressivePress(decInteraction, pressedScale = 0.88f)
+                    .alpha(if (canDecrement) 1f else 0.38f)
+                    .expressivePress(decInteraction, pressedScale = if (canDecrement) 0.88f else 1f)
                     .clip(decShape)
-                    .clickable(interactionSource = decInteraction, indication = null, onClick = onDecrement),
+                    .clickable(
+                        enabled = canDecrement,
+                        interactionSource = decInteraction,
+                        indication = null,
+                        onClick = onDecrement,
+                    ),
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Icon(
@@ -1613,12 +1679,15 @@ private fun GameStepper(
                 text = value.toString(),
                 style = MaterialTheme.typography.headlineMedium,
                 fontWeight = FontWeight.Bold,
-                modifier = Modifier.padding(horizontal = 6.dp),
+                textAlign = TextAlign.Center,
+                modifier = Modifier
+                    .widthIn(min = 38.dp)
+                    .padding(horizontal = 4.dp),
             )
             val incInteraction = remember { MutableInteractionSource() }
             val incPressed by incInteraction.collectIsPressedAsState()
             val incShape = rememberExpressiveShape(
-                pressed = incPressed,
+                pressed = incPressed && canIncrement,
                 restingRadius = 20.dp,
                 pressedRadius = 11.dp,
             )
@@ -1627,9 +1696,15 @@ private fun GameStepper(
                 shape = incShape,
                 modifier = Modifier
                     .size(40.dp)
-                    .expressivePress(incInteraction, pressedScale = 0.88f)
+                    .alpha(if (canIncrement) 1f else 0.38f)
+                    .expressivePress(incInteraction, pressedScale = if (canIncrement) 0.88f else 1f)
                     .clip(incShape)
-                    .clickable(interactionSource = incInteraction, indication = null, onClick = onIncrement),
+                    .clickable(
+                        enabled = canIncrement,
+                        interactionSource = incInteraction,
+                        indication = null,
+                        onClick = onIncrement,
+                    ),
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Icon(

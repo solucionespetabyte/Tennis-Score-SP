@@ -8,6 +8,8 @@ import com.example.data.model.MatchFormat
 import com.example.data.model.MatchRecord
 import com.example.data.model.MatchResult
 import com.example.data.model.MatchSetItem
+import com.example.data.model.MAX_POINTS_PER_SET
+import com.example.data.model.MAX_SETS_PER_MATCH
 import com.example.data.model.Opponent
 import com.example.data.model.UserProfile
 import com.google.firebase.Firebase
@@ -232,7 +234,7 @@ class TennisRepository(
     ): Result<String> = try {
         val uid = requireUserId()
         require(opponentId.isNotBlank() && opponentName.isNotBlank()) { "Opponent required" }
-        require(sets.isNotEmpty() && sets.size <= 20) { "At least 1 set required" }
+        require(sets.isNotEmpty() && sets.size <= MAX_SETS_PER_MATCH) { "Between 1 and $MAX_SETS_PER_MATCH sets allowed" }
         require(matchDateMillis > 0L) { "Valid match date required" }
         require(durationMinutes in 1L..600L) { "Duration must be between 1 and 600 minutes" }
         if (rating != null) require(rating in 1L..5L) { "Rating must be 1..5" }
@@ -251,8 +253,8 @@ class TennisRepository(
         val normalizedSets = sets.mapIndexed { idx, s ->
             MatchSetItem(
                 setNumber = (idx + 1).toLong(),
-                userGames = s.userGames.coerceIn(0L, 99L),
-                opponentGames = s.opponentGames.coerceIn(0L, 99L),
+                userGames = s.userGames.coerceIn(0L, MAX_POINTS_PER_SET),
+                opponentGames = s.opponentGames.coerceIn(0L, MAX_POINTS_PER_SET),
             )
         }
         dao.upsertMatch(
@@ -312,7 +314,7 @@ class TennisRepository(
         val uid = requireUserId()
         require(matchId.isNotBlank())
         require(opponentId.isNotBlank() && opponentName.isNotBlank())
-        require(sets.isNotEmpty() && sets.size <= 20)
+        require(sets.isNotEmpty() && sets.size <= MAX_SETS_PER_MATCH)
         require(matchDateMillis > 0L)
         require(durationMinutes in 1L..600L)
         if (rating != null) require(rating in 1L..5L)
@@ -335,8 +337,8 @@ class TennisRepository(
         val normalizedSets = sets.mapIndexed { idx, s ->
             MatchSetItem(
                 setNumber = (idx + 1).toLong(),
-                userGames = s.userGames.coerceIn(0L, 99L),
-                opponentGames = s.opponentGames.coerceIn(0L, 99L),
+                userGames = s.userGames.coerceIn(0L, MAX_POINTS_PER_SET),
+                opponentGames = s.opponentGames.coerceIn(0L, MAX_POINTS_PER_SET),
             )
         }
         dao.upsertMatch(

@@ -69,12 +69,12 @@ fun PlayersScreen(
     val opponents = (opponentsState as? UiState.Success)?.data ?: emptyList()
 
     val filteredH2h = remember(opponents, allMatches, query, sortMode) {
-        val q = query.trim().lowercase()
+        val q = query.trim()
         val list = opponents
             .filter { opp ->
                 q.isEmpty() ||
-                    opp.fullName.lowercase().contains(q) ||
-                    (opp.club?.lowercase()?.contains(q) == true)
+                    opp.fullName.contains(q, ignoreCase = true) ||
+                    (opp.club?.contains(q, ignoreCase = true) == true)
             }
             .map { TennisAnalytics.computeHeadToHead(it, allMatches) }
 
@@ -104,6 +104,7 @@ fun PlayersScreen(
                 Text(
                     text = stringResource(R.string.players_title),
                     style = MaterialTheme.typography.headlineLarge,
+                    fontWeight = FontWeight.Bold,
                 )
                 ExpressiveButton(
                     onClick = onCreateOpponentClick,

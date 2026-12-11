@@ -179,7 +179,8 @@ fun RecentlyDeletedScreen(
                                         Text(
                                             text = "${formatMatchDateTime(match.matchDateMillis)} · ${match.scoreSummary}",
                                             style = MaterialTheme.typography.bodySmall,
-                                            color = tennisColors.textMuted,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         )
                                     }
                                     Row(
@@ -211,7 +212,7 @@ fun RecentlyDeletedScreen(
                                         onClick = { pendingPurgeMatch = match },
                                         colors = ButtonDefaults.textButtonColors(contentColor = tennisColors.warning),
                                     ) {
-                                        Text(stringResource(R.string.recently_deleted_purge), fontWeight = FontWeight.SemiBold)
+                                        Text(stringResource(R.string.recently_deleted_purge), fontWeight = FontWeight.Bold)
                                     }
                                 }
                             }
@@ -271,7 +272,7 @@ fun RecentlyDeletedScreen(
                                         onClick = { pendingPurgeOpponent = opp },
                                         colors = ButtonDefaults.textButtonColors(contentColor = tennisColors.warning),
                                     ) {
-                                        Text(stringResource(R.string.recently_deleted_purge), fontWeight = FontWeight.SemiBold)
+                                        Text(stringResource(R.string.recently_deleted_purge), fontWeight = FontWeight.Bold)
                                     }
                                 }
                             }

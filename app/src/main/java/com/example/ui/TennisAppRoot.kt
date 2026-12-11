@@ -35,6 +35,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.credentials.CredentialManager
 import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.APPLICATION_KEY
@@ -73,7 +74,6 @@ import com.example.ui.theme.LocalTennisColors
 import com.example.ui.viewmodel.TennisViewModel
 import com.example.ui.viewmodel.UiState
 import com.google.firebase.auth.FirebaseUser
-import kotlinx.coroutines.launch
 
 private const val ROUTE_CREATE_OPPONENT = "opponent_form?opponentId={opponentId}"
 private const val ROUTE_OPPONENT_PROFILE = "opponent_profile/{opponentId}"
@@ -227,25 +227,45 @@ fun TennisAppAuthenticatedRoot(
                         selected = currentRoute == BottomTab.HOME.route,
                         onClick = { navigateToTab(BottomTab.HOME) },
                         icon = { Icon(Icons.Rounded.Home, contentDescription = null) },
-                        label = { Text(stringResource(R.string.nav_home)) },
+                        label = {
+                            Text(
+                                text = stringResource(R.string.nav_home),
+                                fontWeight = if (currentRoute == BottomTab.HOME.route) FontWeight.Bold else FontWeight.SemiBold,
+                            )
+                        },
                     )
                     NavigationRailItem(
                         selected = currentRoute == BottomTab.MATCHES.route,
                         onClick = { navigateToTab(BottomTab.MATCHES) },
                         icon = { Icon(Icons.Rounded.SportsTennis, contentDescription = null) },
-                        label = { Text(stringResource(R.string.nav_matches)) },
+                        label = {
+                            Text(
+                                text = stringResource(R.string.nav_matches),
+                                fontWeight = if (currentRoute == BottomTab.MATCHES.route) FontWeight.Bold else FontWeight.SemiBold,
+                            )
+                        },
                     )
                     NavigationRailItem(
                         selected = currentRoute == BottomTab.PLAYERS.route,
                         onClick = { navigateToTab(BottomTab.PLAYERS) },
                         icon = { Icon(Icons.Rounded.Groups, contentDescription = null) },
-                        label = { Text(stringResource(R.string.nav_players)) },
+                        label = {
+                            Text(
+                                text = stringResource(R.string.nav_players),
+                                fontWeight = if (currentRoute == BottomTab.PLAYERS.route) FontWeight.Bold else FontWeight.SemiBold,
+                            )
+                        },
                     )
                     NavigationRailItem(
                         selected = currentRoute == BottomTab.STATS.route,
                         onClick = { navigateToTab(BottomTab.STATS) },
                         icon = { Icon(Icons.Rounded.BarChart, contentDescription = null) },
-                        label = { Text(stringResource(R.string.nav_stats)) },
+                        label = {
+                            Text(
+                                text = stringResource(R.string.nav_stats),
+                                fontWeight = if (currentRoute == BottomTab.STATS.route) FontWeight.Bold else FontWeight.SemiBold,
+                            )
+                        },
                     )
                 }
             }

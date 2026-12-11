@@ -114,6 +114,8 @@
     <string name="match_team_you">Tu Equipo</string>
     <string name="match_opponent_short">Rival</string>
     <string name="match_add_set">Agregar Set</string>
+    <string name="match_sets_max_reached">Máximo 5 sets alcanzados</string>
+    <string name="match_sets_limit_hint">Hasta 5 sets · máx. 70 pts por set</string>
     <string name="match_remove_set">Quitar set</string>
     <string name="match_status_incomplete">Marcar Incompleto</string>
     <string name="match_tiebreak_toggle">Definido por Tie-Break</string>
@@ -200,11 +202,9 @@
     <string name="profile_age">Edad</string>
     <string name="profile_age_not_set">Sin definir</string>
     <string name="profile_hand">Mano de juego</string>
-    <string name="profile_theme">Apariencia</string>
     <string name="profile_theme_system">Sistema</string>
     <string name="profile_theme_light">Claro</string>
     <string name="profile_theme_dark">Oscuro</string>
-    <string name="profile_language">Idioma</string>
     <string name="profile_lang_system">Automático</string>
     <string name="profile_lang_helper">Automático sigue el idioma del dispositivo. Los idiomas no compatibles usan inglés.</string>
     <string name="profile_lang_en">English</string>
@@ -251,5 +251,4 @@
     <string name="action_confirm">Confirmar</string>
     <string name="action_close">Cerrar</string>
     <string name="action_back">Atrás</string>
-    <string name="action_retry">Reintentar</string>
 </resources>

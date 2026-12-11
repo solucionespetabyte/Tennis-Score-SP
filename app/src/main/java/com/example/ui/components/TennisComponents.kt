@@ -6,7 +6,6 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -56,14 +55,17 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
+import coil.request.ImageRequest
 import com.example.R
 import com.example.data.model.CourtSurface
 import com.example.data.model.HeadToHeadSummary
@@ -91,12 +93,18 @@ fun TennisTopHeader(
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        val context = LocalContext.current
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Image(
-                painter = painterResource(id = R.drawable.img_launcher_art),
+            AsyncImage(
+                model = remember(context) {
+                    ImageRequest.Builder(context)
+                        .data(R.drawable.img_launcher_art)
+                        .allowRgb565(true)
+                        .build()
+                },
                 contentDescription = stringResource(R.string.app_name),
                 contentScale = ContentScale.Crop,
                 modifier = Modifier
@@ -133,7 +141,8 @@ fun TennisTopHeader(
                     Text(
                         text = if (isOnline) stringResource(R.string.home_online) else stringResource(R.string.home_offline),
                         style = MaterialTheme.typography.labelSmall,
-                        color = if (isOnline) tennisColors.success else tennisColors.textMuted,
+                        fontWeight = FontWeight.Bold,
+                        color = if (isOnline) tennisColors.success else MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
             }
@@ -242,7 +251,8 @@ fun WinRateCircularChart(
             Text(
                 text = stringResource(R.string.home_win_rate),
                 style = MaterialTheme.typography.labelSmall,
-                color = tennisColors.textMuted,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
     }
@@ -261,9 +271,9 @@ fun ResultBadge(result: MatchResult) {
         Text(
             text = label,
             style = MaterialTheme.typography.labelMedium,
-            fontWeight = FontWeight.SemiBold,
+            fontWeight = FontWeight.Bold,
             color = fg,
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+            modifier = Modifier.padding(horizontal = 11.dp, vertical = 5.dp),
         )
     }
 }
@@ -332,7 +342,8 @@ fun SurfaceBadge(surface: CourtSurface) {
             Text(
                 text = label,
                 style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurface,
             )
         }
     }
@@ -391,61 +402,66 @@ fun MatchSummaryCard(
     ) {
         Column(
             modifier = Modifier.padding(18.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
-                        Text(
-                            text = match.displayTitle(userDisplayName),
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                        if (match.formatEnum == MatchFormat.DOUBLES) {
-                            Surface(
-                                color = tennisColors.tennisGreenSoft,
-                                shape = CircleShape,
-                            ) {
-                                Text(
-                                    text = "2v2",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
-                                )
-                            }
-                        }
-                        if (match.rating != null) {
+                Row(
+                    modifier = Modifier.weight(1f),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    if (match.formatEnum == MatchFormat.DOUBLES) {
+                        Surface(
+                            color = tennisColors.tennisGreenSoft,
+                            shape = CircleShape,
+                        ) {
                             Text(
-                                text = ratingEmoji(match.rating),
-                                style = MaterialTheme.typography.bodyMedium,
+                                text = "2v2",
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
                             )
                         }
                     }
-                    Spacer(modifier = Modifier.height(2.dp))
                     Text(
                         text = buildString {
                             append(formatMatchDateTime(match.matchDateMillis))
                             append(" · ")
                             append(stringResource(R.string.match_detail_duration_min, match.durationMinutes.toInt()))
                         },
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = tennisColors.textMuted,
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false),
                     )
+                    if (match.rating != null) {
+                        Text(
+                            text = ratingEmoji(match.rating),
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                    }
                 }
+                Spacer(modifier = Modifier.width(8.dp))
                 ResultBadge(match.resultEnum)
             }
+
+            Text(
+                text = match.displayTitle(userDisplayName),
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurface,
+                lineHeight = 22.sp,
+                maxLines = 3,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.fillMaxWidth(),
+            )
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -461,11 +477,16 @@ fun MatchSummaryCard(
                         TieBreakBadge(compact = true)
                     }
                 }
+                Spacer(modifier = Modifier.width(10.dp))
                 Text(
                     text = match.scoreSummary,
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onSurface,
+                    textAlign = TextAlign.End,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false),
                 )
             }
         }
@@ -568,7 +589,8 @@ fun OpponentListCard(
                         }
                     },
                     style = MaterialTheme.typography.bodyMedium,
-                    color = tennisColors.textMuted,
+                    fontWeight = FontWeight.Medium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -582,12 +604,13 @@ fun OpponentListCard(
                     text = h2h.recordText,
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface,
                 )
                 Surface(color = statusBg, shape = CircleShape) {
                     Text(
                         text = statusText,
                         style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.SemiBold,
+                        fontWeight = FontWeight.Bold,
                         color = statusFg,
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
                     )
@@ -651,8 +674,8 @@ fun RatingPickerRow(
                     Text(
                         text = "$value★",
                         style = MaterialTheme.typography.labelSmall,
-                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                        color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else tennisColors.textMuted,
+                        fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,
+                        color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
             }
@@ -769,7 +792,7 @@ private fun BottomNavTabItem(
     val tennisColors = LocalTennisColors.current
     val interactionSource = remember { MutableInteractionSource() }
     val contentColor by animateColorAsState(
-        targetValue = if (selected) MaterialTheme.colorScheme.onBackground else tennisColors.textMuted,
+        targetValue = if (selected) MaterialTheme.colorScheme.onBackground else MaterialTheme.colorScheme.onSurfaceVariant,
         animationSpec = expressiveEffectSpring(),
         label = "nav_tab_fg",
     )
@@ -810,7 +833,7 @@ private fun BottomNavTabItem(
         Text(
             text = label,
             style = MaterialTheme.typography.labelSmall,
-            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+            fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,
             color = contentColor,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,

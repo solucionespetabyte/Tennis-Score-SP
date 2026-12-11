@@ -197,7 +197,8 @@ fun MatchDetailScreen(
                                 Text(
                                     text = match.doublesDetailSubtitle(userDisplayName),
                                     style = MaterialTheme.typography.bodyMedium,
-                                    color = tennisColors.textMuted,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                             }
 
@@ -207,11 +208,21 @@ fun MatchDetailScreen(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
-                                Icon(Icons.Rounded.CalendarToday, contentDescription = null, modifier = Modifier.size(16.dp), tint = tennisColors.textMuted)
-                                Text(formatMatchDateTime(match.matchDateMillis), style = MaterialTheme.typography.bodyMedium, color = tennisColors.textMuted)
+                                Icon(Icons.Rounded.CalendarToday, contentDescription = null, modifier = Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(
+                                    text = formatMatchDateTime(match.matchDateMillis),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
                                 Spacer(modifier = Modifier.width(8.dp))
-                                Icon(Icons.Rounded.Schedule, contentDescription = null, modifier = Modifier.size(16.dp), tint = tennisColors.textMuted)
-                                Text(stringResource(R.string.match_detail_duration_min, match.durationMinutes.toInt()), style = MaterialTheme.typography.bodyMedium, color = tennisColors.textMuted)
+                                Icon(Icons.Rounded.Schedule, contentDescription = null, modifier = Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(
+                                    text = stringResource(R.string.match_detail_duration_min, match.durationMinutes.toInt()),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
                             }
 
                             if (!match.location.isNullOrBlank()) {
@@ -219,8 +230,13 @@ fun MatchDetailScreen(
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                                 ) {
-                                    Icon(Icons.Rounded.LocationOn, contentDescription = null, modifier = Modifier.size(16.dp), tint = tennisColors.textMuted)
-                                    Text(match.location, style = MaterialTheme.typography.bodyMedium, color = tennisColors.textMuted)
+                                    Icon(Icons.Rounded.LocationOn, contentDescription = null, modifier = Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Text(
+                                        text = match.location,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
                                 }
                             }
                         }
@@ -255,7 +271,8 @@ fun MatchDetailScreen(
                                     Text(
                                         text = stringResource(R.string.match_set_n, setItem.setNumber.toInt()),
                                         style = MaterialTheme.typography.bodyLarge,
-                                        color = tennisColors.textMuted,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.onSurface,
                                     )
                                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                                         Text(
@@ -341,7 +358,7 @@ fun MatchDetailScreen(
                         ) {
                             Icon(Icons.Rounded.DeleteOutline, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text(stringResource(R.string.match_detail_delete), fontWeight = FontWeight.SemiBold)
+                            Text(stringResource(R.string.match_detail_delete), fontWeight = FontWeight.Bold)
                         }
                     }
                 }

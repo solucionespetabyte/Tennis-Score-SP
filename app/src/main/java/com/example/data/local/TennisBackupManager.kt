@@ -4,6 +4,8 @@ import com.example.data.model.AppLanguage
 import com.example.data.model.AppTheme
 import com.example.data.model.CourtSurface
 import com.example.data.model.DominantHand
+import com.example.data.model.MAX_POINTS_PER_SET
+import com.example.data.model.MAX_SETS_PER_MATCH
 import com.example.data.model.MatchFormat
 import com.example.data.model.MatchResult
 import com.example.data.model.MatchSetItem
@@ -43,7 +45,6 @@ object TennisBackupManager {
     const val MAX_BACKUP_FILE_BYTES = 5 * 1024 * 1024
     private const val MAX_OPPONENTS = 5_000
     private const val MAX_MATCHES = 5_000
-    private const val MAX_SETS_PER_MATCH = 20
     private val ROUTE_SAFE_ID_REGEX = Regex("^[A-Za-z0-9._-]{1,128}$")
 
     fun serializeBackup(
@@ -248,8 +249,8 @@ object TennisBackupManager {
                         add(
                             MatchSetItem(
                                 setNumber = sObj.optLong("setNumber", (j + 1).toLong()).coerceAtLeast(1L),
-                                userGames = sObj.optLong("userGames", 0L).coerceIn(0L, 99L),
-                                opponentGames = sObj.optLong("opponentGames", 0L).coerceIn(0L, 99L),
+                                userGames = sObj.optLong("userGames", 0L).coerceIn(0L, MAX_POINTS_PER_SET),
+                                opponentGames = sObj.optLong("opponentGames", 0L).coerceIn(0L, MAX_POINTS_PER_SET),
                             ),
                         )
                     }

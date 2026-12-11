@@ -190,6 +190,7 @@ fun CreateEditOpponentScreen(
                         text = errorMsg ?: "",
                         color = tennisColors.warning,
                         style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.SemiBold,
                     )
                 }
 

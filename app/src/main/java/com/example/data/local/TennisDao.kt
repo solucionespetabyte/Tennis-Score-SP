@@ -151,6 +151,18 @@ interface TennisDao {
             opp.copy(id = targetId, userId = userId)
         }
 
+        fun resolveOpponentId(rawId: String): String {
+            opponentIdRemap[rawId]?.let { return it }
+            if (rawId !in otherOpponentIds) return rawId
+            var generated: String
+            do {
+                generated = UUID.randomUUID().toString()
+            } while (generated in usedOpponentIds)
+            usedOpponentIds.add(generated)
+            opponentIdRemap[rawId] = generated
+            return generated
+        }
+
         val usedMatchIds = HashSet(otherMatchIds)
         val safeMatches = matches.map { match ->
             val targetMatchId = if (match.id in usedMatchIds) {
@@ -164,55 +176,12 @@ interface TennisDao {
             }
             usedMatchIds.add(targetMatchId)
 
-            val mappedOppId = opponentIdRemap[match.opponentId] ?: if (match.opponentId in otherOpponentIds) {
-                opponentIdRemap.getOrPut(match.opponentId) {
-                    var generated: String
-                    do {
-                        generated = UUID.randomUUID().toString()
-                    } while (generated in usedOpponentIds)
-                    usedOpponentIds.add(generated)
-                    generated
-                }
-            } else {
-                match.opponentId
-            }
-
-            val mappedTeammateId = match.teammateId?.let { tid ->
-                opponentIdRemap[tid] ?: if (tid in otherOpponentIds) {
-                    opponentIdRemap.getOrPut(tid) {
-                        var generated: String
-                        do {
-                            generated = UUID.randomUUID().toString()
-                        } while (generated in usedOpponentIds)
-                        usedOpponentIds.add(generated)
-                        generated
-                    }
-                } else {
-                    tid
-                }
-            }
-
-            val mappedOpp2Id = match.opponent2Id?.let { oid ->
-                opponentIdRemap[oid] ?: if (oid in otherOpponentIds) {
-                    opponentIdRemap.getOrPut(oid) {
-                        var generated: String
-                        do {
-                            generated = UUID.randomUUID().toString()
-                        } while (generated in usedOpponentIds)
-                        usedOpponentIds.add(generated)
-                        generated
-                    }
-                } else {
-                    oid
-                }
-            }
-
             match.copy(
                 id = targetMatchId,
                 userId = userId,
-                opponentId = mappedOppId,
-                teammateId = mappedTeammateId,
-                opponent2Id = mappedOpp2Id,
+                opponentId = resolveOpponentId(match.opponentId),
+                teammateId = match.teammateId?.let(::resolveOpponentId),
+                opponent2Id = match.opponent2Id?.let(::resolveOpponentId),
             )
         }
 

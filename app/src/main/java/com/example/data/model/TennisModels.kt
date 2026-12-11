@@ -116,6 +116,20 @@ data class MatchSetItem(
     val opponentGames: Long = 0L,
 )
 
+const val MAX_SETS_PER_MATCH = 5
+const val MAX_POINTS_PER_SET = 70L
+
+fun formatFirstAndLastInitial(fullName: String, fallback: String = "?"): String {
+    val parts = fullName.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }
+    if (parts.isEmpty()) return fallback
+    val first = parts.first().replaceFirstChar { ch ->
+        if (ch.isLowerCase()) ch.titlecase() else ch.toString()
+    }
+    if (parts.size == 1) return first
+    val lastInitial = parts.last().first().uppercaseChar()
+    return "$first $lastInitial."
+}
+
 data class MatchRecord(
     val id: String = "",
     val userId: String = "",
@@ -151,11 +165,11 @@ data class MatchRecord(
 
     fun displayTitle(userDisplayName: String): String {
         return if (formatEnum == MatchFormat.DOUBLES) {
-            val uInit = userDisplayName.trim().firstOrNull()?.uppercaseChar() ?: 'Y'
-            val tInit = teammateName?.trim()?.firstOrNull()?.uppercaseChar() ?: '?'
-            val o1Init = opponentName.trim().firstOrNull()?.uppercaseChar() ?: '?'
-            val o2Init = opponent2Name?.trim()?.firstOrNull()?.uppercaseChar() ?: '?'
-            "$uInit/$tInit vs $o1Init/$o2Init"
+            val youShort = formatFirstAndLastInitial(userDisplayName, fallback = "You")
+            val tShort = formatFirstAndLastInitial(teammateName.orEmpty(), fallback = "?")
+            val o1Short = formatFirstAndLastInitial(opponentName, fallback = "?")
+            val o2Short = formatFirstAndLastInitial(opponent2Name.orEmpty(), fallback = "?")
+            "$youShort / $tShort vs $o1Short / $o2Short"
         } else {
             opponentName
         }

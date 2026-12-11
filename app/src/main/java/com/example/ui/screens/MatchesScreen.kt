@@ -95,7 +95,7 @@ fun MatchesScreen(
 
     val allMatches = (matchesState as? UiState.Success)?.data ?: emptyList()
     val filtered = remember(allMatches, query, showArchived, surfaceFilter, resultFilter, formatFilter, dateRange, sortMode) {
-        val q = query.trim().lowercase()
+        val q = query.trim()
         val now = System.currentTimeMillis()
         val cutoff = when (dateRange) {
             DateRangeFilter.ALL -> 0L
@@ -110,12 +110,12 @@ fun MatchesScreen(
                 (formatFilter == null || m.formatEnum == formatFilter) &&
                 (cutoff == 0L || m.matchDateMillis >= cutoff) &&
                 (q.isEmpty() ||
-                    m.opponentName.lowercase().contains(q) ||
-                    (m.opponent2Name?.lowercase()?.contains(q) == true) ||
-                    (m.teammateName?.lowercase()?.contains(q) == true) ||
-                    (m.opponentClub?.lowercase()?.contains(q) == true) ||
-                    (m.location?.lowercase()?.contains(q) == true) ||
-                    (m.notes?.lowercase()?.contains(q) == true))
+                    m.opponentName.contains(q, ignoreCase = true) ||
+                    (m.opponent2Name?.contains(q, ignoreCase = true) == true) ||
+                    (m.teammateName?.contains(q, ignoreCase = true) == true) ||
+                    (m.opponentClub?.contains(q, ignoreCase = true) == true) ||
+                    (m.location?.contains(q, ignoreCase = true) == true) ||
+                    (m.notes?.contains(q, ignoreCase = true) == true))
         }
 
         when (sortMode) {
@@ -145,6 +145,7 @@ fun MatchesScreen(
                 Text(
                     text = stringResource(R.string.matches_title),
                     style = MaterialTheme.typography.headlineLarge,
+                    fontWeight = FontWeight.Bold,
                 )
                 ExpressiveTextButton(
                     onClick = {
@@ -164,7 +165,7 @@ fun MatchesScreen(
                             MatchesSort.OLDEST -> "↑ Date"
                             MatchesSort.DURATION -> "↓ Duration"
                         },
-                        fontWeight = FontWeight.SemiBold,
+                        fontWeight = FontWeight.Bold,
                     )
                 }
             }
@@ -203,7 +204,7 @@ fun MatchesScreen(
                             label = "matches_tab_bg",
                         )
                         val tabFg by animateColorAsState(
-                            targetValue = if (isSelected) tennisColors.onTennisGreen else tennisColors.textMuted,
+                            targetValue = if (isSelected) tennisColors.onTennisGreen else MaterialTheme.colorScheme.onSurfaceVariant,
                             animationSpec = expressiveEffectSpring(),
                             label = "matches_tab_fg",
                         )
@@ -223,7 +224,7 @@ fun MatchesScreen(
                                 Text(
                                     text = label,
                                     style = MaterialTheme.typography.labelLarge,
-                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
                                     color = tabFg,
                                 )
                             }
@@ -396,7 +397,7 @@ fun MatchesScreen(
                                                 }
                                             },
                                             colors = ButtonDefaults.textButtonColors(
-                                                contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                contentColor = MaterialTheme.colorScheme.onSurface,
                                             ),
                                             modifier = Modifier.testTag("match_archive_button_${match.id}"),
                                         ) {
@@ -411,6 +412,7 @@ fun MatchesScreen(
                                                 } else {
                                                     stringResource(R.string.matches_archive)
                                                 },
+                                                fontWeight = FontWeight.Bold,
                                                 modifier = Modifier.padding(start = 4.dp),
                                             )
                                         }
@@ -432,6 +434,7 @@ fun MatchesScreen(
                                             Text(
                                                 text = stringResource(R.string.matches_delete),
                                                 color = tennisColors.warning,
+                                                fontWeight = FontWeight.Bold,
                                                 modifier = Modifier.padding(start = 4.dp),
                                             )
                                         }

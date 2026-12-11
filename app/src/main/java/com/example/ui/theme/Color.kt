@@ -3,7 +3,6 @@ package com.example.ui.theme
 import androidx.compose.ui.graphics.Color
 
 // Pantone Color of the Year 2027 — Aqua Splash: "Pool Party" Palette
-val SummerSun = Color(0xFFEFE237)        // PANTONE 12-0650 TCX
 val VibrantOrange = Color(0xFFFF7420)    // PANTONE 16-1364 TCX
 val FruitDove = Color(0xFFCF5C78)        // PANTONE 17-1926 TCX
 val RacingRed = Color(0xFFBD162C)        // PANTONE 19-1763 TCX
