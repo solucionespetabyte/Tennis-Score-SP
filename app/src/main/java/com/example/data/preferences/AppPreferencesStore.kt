@@ -44,4 +44,8 @@ class AppPreferencesStore(private val context: Context) {
     suspend fun setDefaultSurface(surface: CourtSurface) {
         context.tennisPrefsDataStore.edit { it[defaultSurfaceKey] = surface.name }
     }
+
+    suspend fun clear() {
+        context.tennisPrefsDataStore.edit { it.clear() }
+    }
 }

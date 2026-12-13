@@ -2,6 +2,7 @@ package com.example.ui.screens
 
 import android.content.Intent
 import android.net.Uri
+import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.animateColorAsState
@@ -42,6 +43,7 @@ import androidx.compose.material.icons.rounded.Upload
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CenterAlignedTopAppBar
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -75,9 +77,12 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.lifecycleScope
 import coil.compose.AsyncImage
 import com.example.BuildConfig
 import com.example.R
+import com.example.auth.AccountDeletionOutcome
+import com.example.auth.findActivity
 import com.example.data.local.BackupExportBundle
 import com.example.data.local.TennisBackupManager
 import com.example.data.local.TennisBackupPayload
@@ -104,6 +109,7 @@ import java.util.Date
 import java.util.Locale
 
 private const val PRIVACY_POLICY_URL = "https://solucionespetabyte.com/privacidad-tennisscoresp"
+private const val DELETE_ACCOUNT_WEB_URL = "https://solucionespetabyte.com/eliminar-cuenta-tennisscoresp"
 private const val SUPPORT_EMAIL = "solucionespetabyte@gmail.com"
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -128,7 +134,8 @@ fun ProfileSettingsScreen(
         defaultSurface: CourtSurface,
     ) -> Unit,
     onSignOut: () -> Unit,
-    onDeleteAccountAndData: suspend () -> Result<Unit>,
+    onDeleteAccountAndData: suspend () -> AccountDeletionOutcome,
+    onReauthenticateAndDeleteAccount: suspend () -> AccountDeletionOutcome,
     onExportBackupJson: suspend () -> Result<BackupExportBundle>,
     onParseBackupJson: (String) -> Result<TennisBackupPayload>,
     onImportBackupPayload: suspend (TennisBackupPayload) -> Result<Unit>,
@@ -137,8 +144,10 @@ fun ProfileSettingsScreen(
     val tennisColors = LocalTennisColors.current
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val deletionScope = (context.findActivity() as? ComponentActivity)?.lifecycleScope ?: scope
     val supportSubject = stringResource(R.string.profile_support_subject)
     val linkOpenError = stringResource(R.string.profile_link_open_error)
+    val deleteCancelledMessage = stringResource(R.string.profile_delete_reauth_cancelled)
 
     var name by remember(profile) { mutableStateOf(profile?.name?.ifBlank { fallbackName } ?: fallbackName) }
     var age by remember(profile) { mutableStateOf(profile?.age) }
@@ -149,10 +158,12 @@ fun ProfileSettingsScreen(
 
     var showAgeDialog by remember { mutableStateOf(false) }
     var showDeleteAccountConfirm by remember { mutableStateOf(false) }
+    var showReauthRequiredDialog by remember { mutableStateOf(false) }
     var showTermsDialog by remember { mutableStateOf(false) }
     var pendingImportPayload by remember { mutableStateOf<TennisBackupPayload?>(null) }
     var isSaving by remember { mutableStateOf(false) }
     var isBackupBusy by remember { mutableStateOf(false) }
+    var isDeletingAccount by remember { mutableStateOf(false) }
 
     val exportLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument("application/json"),
@@ -589,6 +600,19 @@ fun ProfileSettingsScreen(
                         )
                         HorizontalDivider(color = tennisColors.cardBorder)
                         AboutLinkRow(
+                            label = stringResource(R.string.profile_delete_account_web),
+                            modifier = Modifier.testTag("delete_account_web_row"),
+                            onClick = {
+                                val intent = Intent(Intent.ACTION_VIEW, Uri.parse(DELETE_ACCOUNT_WEB_URL))
+                                try {
+                                    context.startActivity(intent)
+                                } catch (_: Exception) {
+                                    onStatusMessage(linkOpenError)
+                                }
+                            },
+                        )
+                        HorizontalDivider(color = tennisColors.cardBorder)
+                        AboutLinkRow(
                             label = stringResource(R.string.profile_terms_of_use),
                             modifier = Modifier.testTag("terms_of_use_row"),
                             onClick = { showTermsDialog = true },
@@ -716,6 +740,7 @@ fun ProfileSettingsScreen(
 
                     ExpressiveOutlinedButton(
                         onClick = { showDeleteAccountConfirm = true },
+                        enabled = !isDeletingAccount && !isSaving,
                         restingRadius = 24.dp,
                         pressedRadius = 14.dp,
                         border = BorderStroke(1.dp, tennisColors.warning.copy(alpha = 0.4f)),
@@ -728,13 +753,27 @@ fun ProfileSettingsScreen(
                             .height(52.dp)
                             .testTag("delete_account_button"),
                     ) {
-                        Icon(Icons.Rounded.DeleteOutline, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = stringResource(R.string.profile_delete_account),
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold,
-                        )
+                        if (isDeletingAccount) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(18.dp),
+                                color = tennisColors.warning,
+                                strokeWidth = 2.dp,
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = stringResource(R.string.profile_deleting_account),
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold,
+                            )
+                        } else {
+                            Icon(Icons.Rounded.DeleteOutline, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = stringResource(R.string.profile_delete_account),
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold,
+                            )
+                        }
                     }
                 }
 
@@ -797,11 +836,69 @@ fun ProfileSettingsScreen(
             isDestructive = true,
             onConfirm = {
                 showDeleteAccountConfirm = false
-                scope.launch {
-                    onDeleteAccountAndData().onSuccess { onSignOut() }
+                if (isDeletingAccount) return@ExpressiveConfirmDialog
+                isDeletingAccount = true
+                deletionScope.launch {
+                    when (val outcome = onDeleteAccountAndData()) {
+                        AccountDeletionOutcome.Deleted -> {
+                            isDeletingAccount = false
+                            onSignOut()
+                        }
+                        AccountDeletionOutcome.ReauthRequired -> {
+                            isDeletingAccount = false
+                            showReauthRequiredDialog = true
+                        }
+                        AccountDeletionOutcome.Cancelled -> {
+                            isDeletingAccount = false
+                            onStatusMessage(deleteCancelledMessage)
+                        }
+                        is AccountDeletionOutcome.Error -> {
+                            isDeletingAccount = false
+                            onStatusMessage(outcome.message)
+                        }
+                    }
                 }
             },
             onDismiss = { showDeleteAccountConfirm = false },
+        )
+    }
+
+    if (showReauthRequiredDialog) {
+        ExpressiveConfirmDialog(
+            title = stringResource(R.string.profile_delete_reauth_title),
+            message = stringResource(R.string.profile_delete_reauth_message),
+            confirmLabel = stringResource(R.string.profile_delete_reauth_cta),
+            dismissLabel = stringResource(R.string.action_cancel),
+            isDestructive = true,
+            onConfirm = {
+                showReauthRequiredDialog = false
+                if (isDeletingAccount) return@ExpressiveConfirmDialog
+                isDeletingAccount = true
+                deletionScope.launch {
+                    when (val outcome = onReauthenticateAndDeleteAccount()) {
+                        AccountDeletionOutcome.Deleted -> {
+                            isDeletingAccount = false
+                            onSignOut()
+                        }
+                        AccountDeletionOutcome.ReauthRequired -> {
+                            isDeletingAccount = false
+                            showReauthRequiredDialog = true
+                        }
+                        AccountDeletionOutcome.Cancelled -> {
+                            isDeletingAccount = false
+                            onStatusMessage(deleteCancelledMessage)
+                        }
+                        is AccountDeletionOutcome.Error -> {
+                            isDeletingAccount = false
+                            onStatusMessage(outcome.message)
+                        }
+                    }
+                }
+            },
+            onDismiss = {
+                showReauthRequiredDialog = false
+                onStatusMessage(deleteCancelledMessage)
+            },
         )
     }
 

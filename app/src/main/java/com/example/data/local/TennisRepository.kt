@@ -422,6 +422,15 @@ class TennisRepository(
 
     suspend fun deleteAllUserData(): Result<Unit> = try {
         val uid = requireUserId()
+        deleteAllUserDataForUid(uid)
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        Result.failure(e)
+    }
+
+    suspend fun deleteAllUserDataForUid(uid: String): Result<Unit> = try {
+        require(uid.isNotBlank()) { "User ID must not be blank" }
         dao.deleteAllUserDataTransaction(uid)
         Result.success(Unit)
     } catch (e: CancellationException) {

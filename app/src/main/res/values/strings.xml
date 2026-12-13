@@ -10,7 +10,7 @@
 
     <!-- Auth -->
     <string name="auth_headline">Every Point. Every Match.</string>
-    <string name="auth_subtitle">Record matches in under 30 seconds, track head-to-head rivalries, and analyze your court performance with offline cloud sync.</string>
+    <string name="auth_subtitle">Record matches in under 30 seconds, track head-to-head rivalries, and analyze your court performance.</string>
     <string name="auth_sign_in_google">Sign in with Google</string>
     <string name="auth_signing_in">Signing in…</string>
     <string name="auth_badge_fast">30s Match Entry</string>
@@ -233,7 +233,16 @@
     <string name="profile_save">Save Preferences</string>
     <string name="profile_sign_out">Sign Out</string>
     <string name="profile_delete_account">Delete Account and Data</string>
-    <string name="profile_delete_account_confirm">Delete all your saved matches, players, and profile preferences on this device and sign out?</string>
+    <string name="profile_deleting_account">Deleting account…</string>
+    <string name="profile_delete_account_confirm">Permanently delete your Firebase account and all matches, players, and settings saved on this device? This action cannot be undone.</string>
+    <string name="profile_delete_reauth_title">Confirm Your Identity</string>
+    <string name="profile_delete_reauth_message">For your security, please sign in with Google again to permanently delete your account and data.</string>
+    <string name="profile_delete_reauth_cta">Sign in with Google</string>
+    <string name="profile_delete_reauth_cancelled">Account deletion cancelled. No data was removed.</string>
+    <string name="profile_delete_network_error">An internet connection is required to delete your account.</string>
+    <string name="profile_delete_wrong_account">Please sign in with the same Google account currently in use.</string>
+    <string name="profile_delete_generic_error">Could not delete your account. Please try again.</string>
+    <string name="profile_delete_account_web">Delete Account Online</string>
     <string name="profile_privacy_footer">Your match history and opponent notes stay private to your account.</string>
     <string name="recently_deleted_empty_title">Trash is empty</string>
     <string name="recently_deleted_empty_subtitle">Deleted matches and players stay here for 30 days before permanent removal.</string>

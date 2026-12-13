@@ -62,6 +62,7 @@ import com.example.ui.theme.LocalTennisColors
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun AuthScreen(
+    autoSignInEnabled: Boolean = true,
     onAuthSuccess: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -72,14 +73,16 @@ fun AuthScreen(
     var isLoading by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
 
-    LaunchedEffect(Unit) {
-        attemptAutoSignIn(
-            context = context,
-            credentialManager = credentialManager,
-            onAuthSuccess = onAuthSuccess,
-            onUnauthenticated = {},
-            scope = scope,
-        )
+    LaunchedEffect(autoSignInEnabled) {
+        if (autoSignInEnabled) {
+            attemptAutoSignIn(
+                context = context,
+                credentialManager = credentialManager,
+                onAuthSuccess = onAuthSuccess,
+                onUnauthenticated = {},
+                scope = scope,
+            )
+        }
     }
 
     Scaffold(

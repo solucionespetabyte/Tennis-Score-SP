@@ -295,9 +295,13 @@ class TennisViewModel(
         }
     }
 
-    suspend fun deleteAllAccountData(): Result<Unit> {
-        val res = repository.deleteAllUserData()
-        res.onFailure { _statusBanner.value = it.localizedMessage ?: "Failed to delete account data" }
+    suspend fun deleteLocalUserDataForUid(uid: String): Result<Unit> {
+        val res = repository.deleteAllUserDataForUid(uid)
+        if (res.isSuccess) {
+            prefsStore.clear()
+        } else {
+            res.onFailure { _statusBanner.value = it.localizedMessage ?: "Failed to delete account data" }
+        }
         return res
     }
 

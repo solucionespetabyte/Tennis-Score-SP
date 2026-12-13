@@ -51,6 +51,9 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.example.R
+import com.example.auth.AccountDeletionOutcome
+import com.example.auth.deleteFirebaseAccountWithCleanup
+import com.example.auth.reauthenticateAndDeleteFirebaseAccount
 import com.example.auth.signOut
 import com.example.data.local.TennisDatabase
 import com.example.data.local.TennisRepository
@@ -119,6 +122,7 @@ fun TennisAppAuthenticatedRoot(
     currentTheme: AppTheme,
     currentLanguage: AppLanguage,
     currentDefaultSurface: CourtSurface,
+    onPrepareAuthTransition: () -> Unit,
     onSignedOut: () -> Unit,
 ) {
     val currentUserId = firebaseUser.uid
@@ -438,9 +442,25 @@ fun TennisAppAuthenticatedRoot(
                                 navController.popBackStack()
                             },
                             onSignOut = {
+                                onPrepareAuthTransition()
                                 signOut(credentialManager, scope, onSignOutComplete = onSignedOut)
                             },
-                            onDeleteAccountAndData = { viewModel.deleteAllAccountData() },
+                            onDeleteAccountAndData = {
+                                deleteFirebaseAccountWithCleanup(
+                                    context = context,
+                                    credentialManager = credentialManager,
+                                    onPrepareAuthTransition = onPrepareAuthTransition,
+                                    onDeleteLocalData = { uid -> viewModel.deleteLocalUserDataForUid(uid) },
+                                )
+                            },
+                            onReauthenticateAndDeleteAccount = {
+                                reauthenticateAndDeleteFirebaseAccount(
+                                    context = context,
+                                    credentialManager = credentialManager,
+                                    onPrepareAuthTransition = onPrepareAuthTransition,
+                                    onDeleteLocalData = { uid -> viewModel.deleteLocalUserDataForUid(uid) },
+                                )
+                            },
                             onExportBackupJson = { viewModel.exportBackupJson(currentDefaultSurface) },
                             onParseBackupJson = { raw -> viewModel.parseBackupJson(raw) },
                             onImportBackupPayload = { payload -> viewModel.importBackupPayload(payload) },

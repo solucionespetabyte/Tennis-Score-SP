@@ -17,6 +17,11 @@ import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential.Companion.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL
 import com.google.firebase.Firebase
+import com.google.firebase.FirebaseNetworkException
+import com.google.firebase.auth.FirebaseAuthInvalidCredentialsException
+import com.google.firebase.auth.FirebaseAuthInvalidUserException
+import com.google.firebase.auth.FirebaseAuthRecentLoginRequiredException
+import com.google.firebase.auth.FirebaseAuthUserCollisionException
 import com.google.firebase.auth.GoogleAuthProvider
 import com.google.firebase.auth.auth
 import kotlinx.coroutines.CancellationException
@@ -25,6 +30,13 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withContext
+
+sealed interface AccountDeletionOutcome {
+    data object Deleted : AccountDeletionOutcome
+    data object ReauthRequired : AccountDeletionOutcome
+    data object Cancelled : AccountDeletionOutcome
+    data class Error(val message: String) : AccountDeletionOutcome
+}
 
 fun attemptAutoSignIn(
     context: Context,
@@ -51,10 +63,13 @@ fun attemptAutoSignIn(
     val request = GetCredentialRequest.Builder()
         .addCredentialOption(googleIdOption)
         .build()
-    val activity = context.findActivity()
+    val activity = context.findActivity() ?: run {
+        onUnauthenticated()
+        return
+    }
     scope.launch {
         try {
-            val cred = credentialManager.getCredential(activity ?: context, request).credential
+            val cred = credentialManager.getCredential(activity, request).credential
             if (cred is CustomCredential && cred.type == TYPE_GOOGLE_ID_TOKEN_CREDENTIAL) {
                 val token = GoogleIdTokenCredential.createFrom(cred.data).idToken
                 Firebase.auth.signInWithCredential(GoogleAuthProvider.getCredential(token, null)).await()
@@ -78,6 +93,10 @@ fun onGoogleSignInClicked(
     scope: CoroutineScope,
     onAuthCancelled: () -> Unit = {},
 ) {
+    val activity = context.findActivity() ?: run {
+        onAuthError("Unable to launch Google Sign-In without an Activity context")
+        return
+    }
     val clientId = try {
         context.getString(R.string.default_web_client_id)
     } catch (_: Exception) {
@@ -88,11 +107,10 @@ fun onGoogleSignInClicked(
     val request = GetCredentialRequest.Builder()
         .addCredentialOption(signInOption)
         .build()
-    val activity = context.findActivity()
     val launchScope = (activity as? ComponentActivity)?.lifecycleScope ?: scope
     launchScope.launch {
         try {
-            val cred = credentialManager.getCredential(activity ?: context, request).credential
+            val cred = credentialManager.getCredential(activity, request).credential
             if (cred is CustomCredential && cred.type == TYPE_GOOGLE_ID_TOKEN_CREDENTIAL) {
                 val token = GoogleIdTokenCredential.createFrom(cred.data).idToken
                 Firebase.auth.signInWithCredential(GoogleAuthProvider.getCredential(token, null)).await()
@@ -100,11 +118,11 @@ fun onGoogleSignInClicked(
             } else {
                 onAuthError("Unexpected credential type")
             }
-        } catch (e: CancellationException) {
-            throw e
         } catch (e: GetCredentialCancellationException) {
             Log.w("Auth", "Google Sign-In flow cancelled or dismissed: ${e.message}", e)
             onAuthCancelled()
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.e("Auth", "Google Sign-In failed", e)
             onAuthError(e.localizedMessage ?: "Sign in failed")
@@ -133,7 +151,130 @@ fun signOut(
     }
 }
 
-private tailrec fun Context.findActivity(): Activity? = when (this) {
+suspend fun deleteFirebaseAccountWithCleanup(
+    context: Context,
+    credentialManager: CredentialManager,
+    onPrepareAuthTransition: () -> Unit,
+    onDeleteLocalData: suspend (uid: String) -> Unit,
+): AccountDeletionOutcome {
+    val user = Firebase.auth.currentUser
+        ?: return AccountDeletionOutcome.Error(context.getString(R.string.profile_delete_generic_error))
+    val uid = user.uid
+    return withContext(NonCancellable) {
+        try {
+            try {
+                credentialManager.clearCredentialState(ClearCredentialStateRequest())
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.w("Auth", "Failed to clear credential state before delete: ${e.message}")
+            }
+            onPrepareAuthTransition()
+            user.delete().await()
+            onDeleteLocalData(uid)
+            Firebase.auth.signOut()
+            AccountDeletionOutcome.Deleted
+        } catch (e: FirebaseAuthRecentLoginRequiredException) {
+            Log.i("Auth", "Recent login required before Firebase account deletion", e)
+            AccountDeletionOutcome.ReauthRequired
+        } catch (e: FirebaseNetworkException) {
+            Log.w("Auth", "Network error deleting Firebase account", e)
+            AccountDeletionOutcome.Error(context.getString(R.string.profile_delete_network_error))
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.e("Auth", "Failed to delete Firebase account", e)
+            AccountDeletionOutcome.Error(
+                e.localizedMessage?.takeIf { it.isNotBlank() }
+                    ?: context.getString(R.string.profile_delete_generic_error)
+            )
+        }
+    }
+}
+
+suspend fun reauthenticateAndDeleteFirebaseAccount(
+    context: Context,
+    credentialManager: CredentialManager,
+    onPrepareAuthTransition: () -> Unit,
+    onDeleteLocalData: suspend (uid: String) -> Unit,
+): AccountDeletionOutcome {
+    val user = Firebase.auth.currentUser
+        ?: return AccountDeletionOutcome.Error(context.getString(R.string.profile_delete_generic_error))
+    val activity = context.findActivity()
+        ?: return AccountDeletionOutcome.Error("Unable to launch Google Sign-In without an Activity context")
+    val clientId = try {
+        context.getString(R.string.default_web_client_id)
+    } catch (_: Exception) {
+        return AccountDeletionOutcome.Error("Google Sign-In configuration missing: default_web_client_id not found")
+    }
+
+    val signInOption = GetSignInWithGoogleOption.Builder(serverClientId = clientId).build()
+    val request = GetCredentialRequest.Builder()
+        .addCredentialOption(signInOption)
+        .build()
+
+    val token = try {
+        val cred = credentialManager.getCredential(activity, request).credential
+        if (cred is CustomCredential && cred.type == TYPE_GOOGLE_ID_TOKEN_CREDENTIAL) {
+            GoogleIdTokenCredential.createFrom(cred.data).idToken
+        } else {
+            return AccountDeletionOutcome.Error("Unexpected credential type")
+        }
+    } catch (e: GetCredentialCancellationException) {
+        Log.w("Auth", "Google re-authentication cancelled: ${e.message}", e)
+        return AccountDeletionOutcome.Cancelled
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        Log.e("Auth", "Google re-authentication failed", e)
+        return AccountDeletionOutcome.Error(
+            e.localizedMessage?.takeIf { it.isNotBlank() }
+                ?: context.getString(R.string.profile_delete_generic_error)
+        )
+    }
+
+    val uid = user.uid
+    val authCredential = GoogleAuthProvider.getCredential(token, null)
+    return withContext(NonCancellable) {
+        try {
+            user.reauthenticate(authCredential).await()
+            try {
+                credentialManager.clearCredentialState(ClearCredentialStateRequest())
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.w("Auth", "Failed to clear credential state after reauth: ${e.message}")
+            }
+            onPrepareAuthTransition()
+            user.delete().await()
+            onDeleteLocalData(uid)
+            Firebase.auth.signOut()
+            AccountDeletionOutcome.Deleted
+        } catch (e: FirebaseAuthInvalidCredentialsException) {
+            Log.w("Auth", "Reauthentication credential mismatch", e)
+            AccountDeletionOutcome.Error(context.getString(R.string.profile_delete_wrong_account))
+        } catch (e: FirebaseAuthUserCollisionException) {
+            Log.w("Auth", "Reauthentication user mismatch", e)
+            AccountDeletionOutcome.Error(context.getString(R.string.profile_delete_wrong_account))
+        } catch (e: FirebaseAuthInvalidUserException) {
+            Log.w("Auth", "Firebase user invalid during reauthentication", e)
+            AccountDeletionOutcome.Error(context.getString(R.string.profile_delete_wrong_account))
+        } catch (e: FirebaseNetworkException) {
+            Log.w("Auth", "Network error deleting Firebase account after reauth", e)
+            AccountDeletionOutcome.Error(context.getString(R.string.profile_delete_network_error))
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.e("Auth", "Failed to reauthenticate and delete Firebase account", e)
+            AccountDeletionOutcome.Error(
+                e.localizedMessage?.takeIf { it.isNotBlank() }
+                    ?: context.getString(R.string.profile_delete_generic_error)
+            )
+        }
+    }
+}
+
+tailrec fun Context?.findActivity(): Activity? = when (this) {
     is Activity -> this
     is ContextWrapper -> baseContext.findActivity()
     else -> null

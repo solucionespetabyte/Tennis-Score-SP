@@ -10,7 +10,7 @@
 
     <!-- Auth -->
     <string name="auth_headline">Cada Punto. Cada Partido.</string>
-    <string name="auth_subtitle">Registra partidos en menos de 30 segundos, sigue tus duelos directos y analiza tu rendimiento con sincronización en la nube.</string>
+    <string name="auth_subtitle">Registra partidos en menos de 30 segundos, sigue tus duelos directos y analiza tu rendimiento.</string>
     <string name="auth_sign_in_google">Continuar con Google</string>
     <string name="auth_signing_in">Iniciando sesión…</string>
     <string name="auth_badge_fast">Registro en 30s</string>
@@ -233,7 +233,16 @@
     <string name="profile_save">Guardar preferencias</string>
     <string name="profile_sign_out">Cerrar sesión</string>
     <string name="profile_delete_account">Eliminar cuenta y datos</string>
-    <string name="profile_delete_account_confirm">¿Eliminar todos tus partidos, jugadores y preferencias guardadas en este dispositivo y cerrar sesión?</string>
+    <string name="profile_deleting_account">Eliminando cuenta…</string>
+    <string name="profile_delete_account_confirm">¿Eliminar permanentemente tu cuenta de Firebase y todos tus partidos, jugadores y ajustes guardados en este dispositivo? Esta acción no se puede deshacer.</string>
+    <string name="profile_delete_reauth_title">Confirma tu identidad</string>
+    <string name="profile_delete_reauth_message">Por seguridad, vuelve a iniciar sesión con Google para eliminar permanentemente tu cuenta y tus datos.</string>
+    <string name="profile_delete_reauth_cta">Continuar con Google</string>
+    <string name="profile_delete_reauth_cancelled">Eliminación de cuenta cancelada. No se borró ningún dato.</string>
+    <string name="profile_delete_network_error">Se requiere conexión a internet para eliminar tu cuenta.</string>
+    <string name="profile_delete_wrong_account">Inicia sesión con la misma cuenta de Google que tienes activa.</string>
+    <string name="profile_delete_generic_error">No se pudo eliminar tu cuenta. Inténtalo de nuevo.</string>
+    <string name="profile_delete_account_web">Eliminar cuenta en la web</string>
     <string name="profile_privacy_footer">Tu historial de partidos y notas privadas permanecen privados en tu cuenta.</string>
     <string name="recently_deleted_empty_title">La papelera está vacía</string>
     <string name="recently_deleted_empty_subtitle">Los partidos y jugadores eliminados permanecen aquí durante 30 días antes de borrarse definitivamente.</string>

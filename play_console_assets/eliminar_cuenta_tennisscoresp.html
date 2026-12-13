@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Eliminar cuenta y datos — TennisScoreSP</title>
+  <style>
+    :root {
+      --bg: #f6fafb;
+      --card: #ffffff;
+      --text: #0f172a;
+      --muted: #475569;
+      --accent: #00668a;
+      --danger: #b91c1c;
+      --border: #e2e8f0;
+    }
+    body {
+      margin: 0;
+      padding: 24px 16px;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.6;
+    }
+    .container {
+      max-width: 720px;
+      margin: 0 auto;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 28px;
+    }
+    h1 { margin-top: 0; font-size: 1.75rem; color: var(--accent); }
+    h2 { margin-top: 24px; font-size: 1.15rem; }
+    p, li { color: var(--muted); }
+    .box {
+      background: #fef2f2;
+      border: 1px solid #fecaca;
+      border-radius: 12px;
+      padding: 16px;
+      margin: 18px 0;
+    }
+    .box strong { color: var(--danger); }
+    .cta {
+      display: inline-block;
+      margin-top: 12px;
+      padding: 12px 20px;
+      border-radius: 999px;
+      background: var(--danger);
+      color: #ffffff;
+      text-decoration: none;
+      font-weight: 600;
+    }
+    hr { border: none; border-top: 1px solid var(--border); margin: 28px 0; }
+  </style>
+</head>
+<body>
+  <main class="container">
+    <h1>Eliminar cuenta y datos — TennisScoreSP</h1>
+    <p>
+      <strong>Desarrollador:</strong> Soluciones Petabyte (<code>solucionespetabyte@gmail.com</code>)<br />
+      <strong>Aplicación:</strong> TennisScoreSP (Android)
+    </p>
+
+    <h2>Opción 1: Eliminar tu cuenta directamente desde la aplicación (inmediato)</h2>
+    <ol>
+      <li>Abre <strong>TennisScoreSP</strong> e inicia sesión con tu cuenta de Google.</li>
+      <li>Toca tu foto de perfil en la esquina superior derecha para abrir <strong>Perfil y Ajustes</strong>.</li>
+      <li>Desplázate hasta el final y pulsa <strong>Eliminar cuenta y datos</strong>.</li>
+      <li>Confirma la eliminación (si Firebase lo solicita por seguridad, vuelve a confirmar tu acceso con Google).</li>
+    </ol>
+
+    <h2>Opción 2: Solicitar la eliminación desde la web</h2>
+    <p>
+      Si ya desinstalaste la aplicación o no puedes acceder desde tu dispositivo, puedes solicitar la eliminación permanente de tu cuenta de autenticación (Firebase Auth / Google Sign-In) enviando un correo desde la dirección de Google asociada a tu cuenta:
+    </p>
+    <div class="box">
+      <strong>Datos que se eliminan:</strong> Tu cuenta de usuario en Firebase Authentication (UID, nombre y correo electrónico asociados) y todos los datos locales de partidos, jugadores y preferencias en el dispositivo (si solicitas desde la app).<br />
+      <strong>Plazo de procesamiento web:</strong> Hasta 7 días hábiles desde la verificación de identidad. No conservamos copias adicionales tras la eliminación.
+      <br />
+      <a class="cta" href="mailto:solucionespetabyte@gmail.com?subject=Solicitud%20de%20eliminaci%C3%B3n%20de%20cuenta%20-%20TennisScoreSP&body=Hola%2C%20solicito%20la%20eliminaci%C3%B3n%20permanente%20de%20mi%20cuenta%20en%20TennisScoreSP%20asociada%20a%20este%20correo%20de%20Google.">
+        Solicitar eliminación por correo
+      </a>
+    </div>
+
+    <hr />
+
+    <h2>Delete Account &amp; Data — TennisScoreSP (English)</h2>
+    <p>
+      To delete your account immediately in-app: open <strong>TennisScoreSP</strong> &rarr; tap your profile avatar &rarr; <strong>Profile &amp; Settings</strong> &rarr; <strong>Delete Account and Data</strong> and confirm (re-authenticate with Google if prompted).
+    </p>
+    <p>
+      To request deletion from the web without the app installed, email
+      <a href="mailto:solucionespetabyte@gmail.com?subject=Account%20Deletion%20Request%20-%20TennisScoreSP">solucionespetabyte@gmail.com</a>
+      from the Google account email used in TennisScoreSP. Your Firebase Authentication record (UID, name, and email) will be permanently deleted within 7 business days with no retained copies.
+    </p>
+  </main>
+</body>
+</html>

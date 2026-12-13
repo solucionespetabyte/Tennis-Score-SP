@@ -59,6 +59,7 @@ fun TennisScoreSPApp() {
     }
 
     var currentUser by remember { mutableStateOf(Firebase.auth.currentUser) }
+    var suppressAutoSignIn by remember { mutableStateOf(false) }
     DisposableEffect(Unit) {
         val listener = FirebaseAuth.AuthStateListener { auth ->
             currentUser = auth.currentUser
@@ -84,7 +85,11 @@ fun TennisScoreSPApp() {
             val user = currentUser
             if (user == null) {
                 AuthScreen(
-                    onAuthSuccess = { currentUser = Firebase.auth.currentUser },
+                    autoSignInEnabled = !suppressAutoSignIn,
+                    onAuthSuccess = {
+                        suppressAutoSignIn = false
+                        currentUser = Firebase.auth.currentUser
+                    },
                 )
             } else {
                 key(user.uid) {
@@ -94,7 +99,11 @@ fun TennisScoreSPApp() {
                         currentTheme = localPrefs.theme,
                         currentLanguage = localPrefs.language,
                         currentDefaultSurface = localPrefs.defaultSurface,
-                        onSignedOut = { currentUser = null },
+                        onPrepareAuthTransition = { suppressAutoSignIn = true },
+                        onSignedOut = {
+                            suppressAutoSignIn = true
+                            currentUser = null
+                        },
                     )
                 }
             }
