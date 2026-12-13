@@ -160,7 +160,7 @@ class TennisRepository(
         }
         val existing = dao.getOpponentOnce(uid, opponentId)
         val now = System.currentTimeMillis()
-        dao.upsertOpponent(
+        dao.updateOpponentWithMatchesTransaction(
             OpponentEntity(
                 id = opponentId,
                 userId = uid,
@@ -250,6 +250,17 @@ class TennisRepository(
 
         val id = UUID.randomUUID().toString()
         val now = System.currentTimeMillis()
+        val opp1Entity = dao.getOpponentOnce(uid, opponentId)
+        val teammateEntity = cleanTeammateId?.let { dao.getOpponentOnce(uid, it) }
+        val opp2Entity = cleanOpp2Id?.let { dao.getOpponentOnce(uid, it) }
+        val resolvedOpp1Name = (opp1Entity?.fullName ?: opponentName).trim().take(105)
+        val resolvedOpp1Club = if (opp1Entity != null) opp1Entity.club else opponentClub?.trim()?.takeIf { it.isNotEmpty() }?.take(80)
+        val resolvedTeammateName = if (cleanTeammateId != null) {
+            (teammateEntity?.fullName ?: teammateName)?.trim()?.takeIf { it.isNotEmpty() }?.take(105)
+        } else null
+        val resolvedOpp2Name = if (cleanOpp2Id != null) {
+            (opp2Entity?.fullName ?: opponent2Name)?.trim()?.takeIf { it.isNotEmpty() }?.take(105)
+        } else null
         val normalizedSets = sets.mapIndexed { idx, s ->
             MatchSetItem(
                 setNumber = (idx + 1).toLong(),
@@ -262,12 +273,12 @@ class TennisRepository(
                 id = id,
                 userId = uid,
                 opponentId = opponentId,
-                opponentName = opponentName.trim().take(105),
-                opponentClub = opponentClub?.trim()?.takeIf { it.isNotEmpty() }?.take(80),
+                opponentName = resolvedOpp1Name,
+                opponentClub = resolvedOpp1Club,
                 teammateId = cleanTeammateId,
-                teammateName = teammateName?.trim()?.takeIf { it.isNotEmpty() }?.take(105),
+                teammateName = resolvedTeammateName,
                 opponent2Id = cleanOpp2Id,
-                opponent2Name = opponent2Name?.trim()?.takeIf { it.isNotEmpty() }?.take(105),
+                opponent2Name = resolvedOpp2Name,
                 sport = "TENNIS",
                 format = format.name,
                 surface = surface.name,
@@ -334,6 +345,17 @@ class TennisRepository(
         }
         val existing = dao.getMatchOnce(uid, matchId)
         val now = System.currentTimeMillis()
+        val opp1Entity = dao.getOpponentOnce(uid, opponentId)
+        val teammateEntity = cleanTeammateId?.let { dao.getOpponentOnce(uid, it) }
+        val opp2Entity = cleanOpp2Id?.let { dao.getOpponentOnce(uid, it) }
+        val resolvedOpp1Name = (opp1Entity?.fullName ?: opponentName).trim().take(105)
+        val resolvedOpp1Club = if (opp1Entity != null) opp1Entity.club else opponentClub?.trim()?.takeIf { it.isNotEmpty() }?.take(80)
+        val resolvedTeammateName = if (cleanTeammateId != null) {
+            (teammateEntity?.fullName ?: teammateName)?.trim()?.takeIf { it.isNotEmpty() }?.take(105)
+        } else null
+        val resolvedOpp2Name = if (cleanOpp2Id != null) {
+            (opp2Entity?.fullName ?: opponent2Name)?.trim()?.takeIf { it.isNotEmpty() }?.take(105)
+        } else null
         val normalizedSets = sets.mapIndexed { idx, s ->
             MatchSetItem(
                 setNumber = (idx + 1).toLong(),
@@ -346,12 +368,12 @@ class TennisRepository(
                 id = matchId,
                 userId = uid,
                 opponentId = opponentId,
-                opponentName = opponentName.trim().take(105),
-                opponentClub = opponentClub?.trim()?.takeIf { it.isNotEmpty() }?.take(80),
+                opponentName = resolvedOpp1Name,
+                opponentClub = resolvedOpp1Club,
                 teammateId = cleanTeammateId,
-                teammateName = teammateName?.trim()?.takeIf { it.isNotEmpty() }?.take(105),
+                teammateName = resolvedTeammateName,
                 opponent2Id = cleanOpp2Id,
-                opponent2Name = opponent2Name?.trim()?.takeIf { it.isNotEmpty() }?.take(105),
+                opponent2Name = resolvedOpp2Name,
                 sport = "TENNIS",
                 format = format.name,
                 surface = surface.name,

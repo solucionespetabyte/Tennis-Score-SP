@@ -1011,7 +1011,7 @@ fun AddEditMatchScreen(
                             val res = onSaveMatch(
                                 selectedOpponentId,
                                 resolvedOpp1Name,
-                                opp1?.club ?: existingMatch?.opponentClub,
+                                if (opp1 != null) opp1.club else existingMatch?.opponentClub,
                                 if (format == MatchFormat.DOUBLES) selectedTeammateId else null,
                                 if (format == MatchFormat.DOUBLES) (teammate?.fullName ?: existingMatch?.teammateName) else null,
                                 if (format == MatchFormat.DOUBLES) selectedOpponent2Id else null,

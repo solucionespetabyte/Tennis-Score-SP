@@ -454,4 +454,127 @@ class ExampleRobolectricTest {
         assertEquals(MatchResult.INCOMPLETE.name, payload.matches[0].result)
         assertEquals(MatchResult.INCOMPLETE.name, payload.matches[1].result)
     }
+
+    @Test
+    fun `updating opponent cascades name and club across singles and doubles matches`() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val db = Room.inMemoryDatabaseBuilder(context, TennisDatabase::class.java)
+            .allowMainThreadQueries()
+            .build()
+        try {
+            val dao = db.tennisDao()
+            val targetOpp = OpponentEntity(
+                id = "opp-target",
+                userId = "user-1",
+                firstName = "Carlos",
+                lastName = "Alcaras",
+                club = "Old Club",
+                notes = "Typo in surname",
+                createdAtMillis = 100L,
+                updatedAtMillis = 100L,
+            )
+            val otherUserOpp = targetOpp.copy(
+                id = "opp-other",
+                userId = "user-2",
+                lastName = "Other",
+            )
+            dao.upsertOpponents(listOf(targetOpp, otherUserOpp))
+
+            val singlesMatch = MatchEntity(
+                id = "m-singles",
+                userId = "user-1",
+                opponentId = "opp-target",
+                opponentName = "Carlos Alcaras",
+                opponentClub = "Old Club",
+                teammateId = null,
+                teammateName = null,
+                opponent2Id = null,
+                opponent2Name = null,
+                sport = "TENNIS",
+                format = MatchFormat.SINGLES.name,
+                surface = CourtSurface.CLAY.name,
+                matchDateMillis = 1700000000000L,
+                durationMinutes = 60L,
+                location = null,
+                result = MatchResult.WON.name,
+                decidedByTieBreak = false,
+                sets = listOf(MatchSetItem(1L, 6L, 4L)),
+                notes = null,
+                rating = null,
+                archived = true,
+                deletedAtMillis = null,
+                createdAtMillis = 100L,
+                updatedAtMillis = 100L,
+            )
+            val doublesTeammateMatch = singlesMatch.copy(
+                id = "m-doubles-teammate",
+                opponentId = "opp-other-local",
+                opponentName = "Jannik Sinner",
+                opponentClub = "Sinner Club",
+                teammateId = "opp-target",
+                teammateName = "Carlos Alcaras",
+                opponent2Id = "opp-target",
+                opponent2Name = "Carlos Alcaras",
+                format = MatchFormat.DOUBLES.name,
+                archived = false,
+            )
+            val otherUserMatch = singlesMatch.copy(
+                id = "m-other-user",
+                userId = "user-2",
+                opponentId = "opp-target",
+                opponentName = "Carlos Alcaras",
+                opponentClub = "Old Club",
+            )
+            dao.upsertMatches(listOf(singlesMatch, doublesTeammateMatch, otherUserMatch))
+
+            // 1. Editing only notes should NOT touch match updatedAtMillis
+            dao.updateOpponentWithMatchesTransaction(
+                targetOpp.copy(notes = "Updated private note", updatedAtMillis = 200L)
+            )
+            assertEquals(100L, dao.getMatchOnce("user-1", "m-singles")?.updatedAtMillis)
+
+            // 2. Editing name and club cascades to all matching roles for user-1
+            dao.updateOpponentWithMatchesTransaction(
+                targetOpp.copy(
+                    firstName = "Carlos",
+                    lastName = "Alcaraz",
+                    club = "Academy Club",
+                    updatedAtMillis = 300L,
+                )
+            )
+
+            val updatedSingles = dao.getMatchOnce("user-1", "m-singles")
+            assertEquals("Carlos Alcaraz", updatedSingles?.opponentName)
+            assertEquals("Academy Club", updatedSingles?.opponentClub)
+            assertEquals(300L, updatedSingles?.updatedAtMillis)
+
+            val updatedDoubles = dao.getMatchOnce("user-1", "m-doubles-teammate")
+            assertEquals("Jannik Sinner", updatedDoubles?.opponentName)
+            assertEquals("Sinner Club", updatedDoubles?.opponentClub)
+            assertEquals("Carlos Alcaraz", updatedDoubles?.teammateName)
+            assertEquals("Carlos Alcaraz", updatedDoubles?.opponent2Name)
+            assertEquals(300L, updatedDoubles?.updatedAtMillis)
+
+            val untouchedOtherUser = dao.getMatchOnce("user-2", "m-other-user")
+            assertEquals("Carlos Alcaras", untouchedOtherUser?.opponentName)
+            assertEquals("Old Club", untouchedOtherUser?.opponentClub)
+            assertEquals(100L, untouchedOtherUser?.updatedAtMillis)
+
+            // 3. Clearing club to null also cascades null to opponentClub
+            dao.updateOpponentWithMatchesTransaction(
+                targetOpp.copy(
+                    firstName = "Carlos",
+                    lastName = "Alcaraz",
+                    club = null,
+                    updatedAtMillis = 400L,
+                )
+            )
+            val clearedClubSingles = dao.getMatchOnce("user-1", "m-singles")
+            assertEquals("Carlos Alcaraz", clearedClubSingles?.opponentName)
+            assertEquals(null, clearedClubSingles?.opponentClub)
+            assertEquals(400L, clearedClubSingles?.updatedAtMillis)
+        } finally {
+            db.close()
+        }
+    }
 }

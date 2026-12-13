@@ -54,6 +54,12 @@ data class OpponentEntity(
     val createdAtMillis: Long,
     val updatedAtMillis: Long,
 ) {
+    val fullName: String
+        get() = listOf(firstName.trim(), lastName.trim())
+            .filter { it.isNotEmpty() }
+            .joinToString(" ")
+            .take(105)
+
     fun toDomain(): Opponent = Opponent(
         id = id,
         userId = userId,

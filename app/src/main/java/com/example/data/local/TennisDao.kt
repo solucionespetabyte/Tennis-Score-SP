@@ -44,6 +44,68 @@ interface TennisDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertOpponents(opponents: List<OpponentEntity>)
 
+    @Query(
+        "UPDATE matches SET opponentName = :fullName, opponentClub = :club, updatedAtMillis = :updatedAtMillis " +
+            "WHERE userId = :userId AND opponentId = :opponentId " +
+            "AND (opponentName != :fullName OR opponentClub IS NOT :club)"
+    )
+    suspend fun cascadePrimaryOpponentToMatches(
+        userId: String,
+        opponentId: String,
+        fullName: String,
+        club: String?,
+        updatedAtMillis: Long,
+    )
+
+    @Query(
+        "UPDATE matches SET teammateName = :fullName, updatedAtMillis = :updatedAtMillis " +
+            "WHERE userId = :userId AND teammateId = :opponentId " +
+            "AND teammateName IS NOT :fullName"
+    )
+    suspend fun cascadeTeammateToMatches(
+        userId: String,
+        opponentId: String,
+        fullName: String,
+        updatedAtMillis: Long,
+    )
+
+    @Query(
+        "UPDATE matches SET opponent2Name = :fullName, updatedAtMillis = :updatedAtMillis " +
+            "WHERE userId = :userId AND opponent2Id = :opponentId " +
+            "AND opponent2Name IS NOT :fullName"
+    )
+    suspend fun cascadeSecondOpponentToMatches(
+        userId: String,
+        opponentId: String,
+        fullName: String,
+        updatedAtMillis: Long,
+    )
+
+    @Transaction
+    suspend fun updateOpponentWithMatchesTransaction(opponent: OpponentEntity) {
+        upsertOpponent(opponent)
+        val fullName = opponent.fullName
+        cascadePrimaryOpponentToMatches(
+            userId = opponent.userId,
+            opponentId = opponent.id,
+            fullName = fullName,
+            club = opponent.club,
+            updatedAtMillis = opponent.updatedAtMillis,
+        )
+        cascadeTeammateToMatches(
+            userId = opponent.userId,
+            opponentId = opponent.id,
+            fullName = fullName,
+            updatedAtMillis = opponent.updatedAtMillis,
+        )
+        cascadeSecondOpponentToMatches(
+            userId = opponent.userId,
+            opponentId = opponent.id,
+            fullName = fullName,
+            updatedAtMillis = opponent.updatedAtMillis,
+        )
+    }
+
     @Query("UPDATE opponents SET deletedAtMillis = :deletedAtMillis, updatedAtMillis = :deletedAtMillis WHERE userId = :userId AND id = :opponentId")
     suspend fun softDeleteOpponent(userId: String, opponentId: String, deletedAtMillis: Long)
 
@@ -190,6 +252,28 @@ interface TennisDao {
         }
         if (safeMatches.isNotEmpty()) {
             upsertMatches(safeMatches)
+        }
+        for (opp in safeOpponents) {
+            val fullName = opp.fullName
+            cascadePrimaryOpponentToMatches(
+                userId = userId,
+                opponentId = opp.id,
+                fullName = fullName,
+                club = opp.club,
+                updatedAtMillis = opp.updatedAtMillis,
+            )
+            cascadeTeammateToMatches(
+                userId = userId,
+                opponentId = opp.id,
+                fullName = fullName,
+                updatedAtMillis = opp.updatedAtMillis,
+            )
+            cascadeSecondOpponentToMatches(
+                userId = userId,
+                opponentId = opp.id,
+                fullName = fullName,
+                updatedAtMillis = opp.updatedAtMillis,
+            )
         }
         if (profileToSave != null) {
             upsertUserProfile(profileToSave)
