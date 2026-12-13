@@ -187,6 +187,23 @@ interface TennisDao {
     }
 
     @Transaction
+    suspend fun restoreUserSnapshotTransaction(
+        profile: UserProfileEntity?,
+        opponents: List<OpponentEntity>,
+        matches: List<MatchEntity>,
+    ) {
+        if (profile != null) {
+            upsertUserProfile(profile)
+        }
+        if (opponents.isNotEmpty()) {
+            upsertOpponents(opponents)
+        }
+        if (matches.isNotEmpty()) {
+            upsertMatches(matches)
+        }
+    }
+
+    @Transaction
     suspend fun importBackupTransaction(
         userId: String,
         opponents: List<OpponentEntity>,

@@ -14,8 +14,8 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         OpponentEntity::class,
         MatchEntity::class,
     ],
-    version = 4,
-    exportSchema = false,
+    version = 5,
+    exportSchema = true,
 )
 @TypeConverters(MatchSetTypeConverter::class)
 abstract class TennisDatabase : RoomDatabase() {
@@ -98,6 +98,14 @@ abstract class TennisDatabase : RoomDatabase() {
             }
         }
 
+        internal val MIGRATION_4_5 = object : Migration(4, 5) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_matches_opponentId ON matches (opponentId)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_matches_teammateId ON matches (teammateId)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_matches_opponent2Id ON matches (opponent2Id)")
+            }
+        }
+
         fun getInstance(context: Context): TennisDatabase {
             return INSTANCE ?: synchronized(this) {
                 INSTANCE ?: Room.databaseBuilder(
@@ -105,7 +113,7 @@ abstract class TennisDatabase : RoomDatabase() {
                     TennisDatabase::class.java,
                     "tennis_score_sp.db",
                 )
-                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
                     .build()
                     .also { INSTANCE = it }
             }

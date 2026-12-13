@@ -16,6 +16,13 @@
     <string name="auth_badge_fast">Registro en 30s</string>
     <string name="auth_badge_offline">Modo Sin Conexión</string>
     <string name="auth_badge_stats">Análisis Pro</string>
+    <string name="auth_hero_badge">SINGLES Y DOBLES</string>
+    <string name="cd_court_hero">Ilustración de cancha de tenis</string>
+    <string name="auth_error_no_activity">No se pudo abrir el inicio de sesión con Google en este momento. Vuelve a abrir la app.</string>
+    <string name="auth_error_missing_config">El inicio de sesión con Google no está configurado correctamente.</string>
+    <string name="auth_error_unexpected_credential">No se pudo verificar tu credencial de Google. Inténtalo de nuevo.</string>
+    <string name="auth_error_network">Se requiere conexión a internet para iniciar sesión con Google.</string>
+    <string name="auth_error_sign_in_failed">No se pudo iniciar sesión con Google. Inténtalo de nuevo.</string>
 
     <!-- Greetings -->
     <string name="greeting_morning">Buenos Días</string>
@@ -245,6 +252,7 @@
     <string name="profile_delete_reauth_cancelled">Eliminación de cuenta cancelada. No se borró ningún dato.</string>
     <string name="profile_delete_network_error">Se requiere conexión a internet para eliminar tu cuenta.</string>
     <string name="profile_delete_wrong_account">Inicia sesión con la misma cuenta de Google que tienes activa.</string>
+    <string name="profile_delete_local_data_error">No se pudieron eliminar los datos locales del dispositivo. Tu cuenta no fue eliminada.</string>
     <string name="profile_delete_generic_error">No se pudo eliminar tu cuenta. Inténtalo de nuevo.</string>
     <string name="profile_delete_account_web">Eliminar cuenta en la web</string>
     <string name="profile_privacy_footer">Tu historial de partidos y notas privadas permanecen privados en tu cuenta.</string>
@@ -264,4 +272,44 @@
     <string name="action_confirm">Confirmar</string>
     <string name="action_close">Cerrar</string>
     <string name="action_back">Atrás</string>
+
+    <!-- Errors -->
+    <string name="error_load_profile">No se pudo cargar tu perfil.</string>
+    <string name="error_load_players">No se pudieron cargar los jugadores.</string>
+    <string name="error_load_matches">No se pudieron cargar los partidos.</string>
+    <string name="error_save_player">No se pudo guardar el jugador.</string>
+    <string name="error_update_player">No se pudo actualizar el jugador.</string>
+    <string name="error_delete_player">No se pudo eliminar el jugador.</string>
+    <string name="error_restore_player">No se pudo restaurar el jugador.</string>
+    <string name="error_save_match">No se pudo guardar el partido.</string>
+    <string name="error_update_match">No se pudo actualizar el partido.</string>
+    <string name="error_archive_match">No se pudo actualizar el estado de archivo.</string>
+    <string name="error_delete_match">No se pudo eliminar el partido.</string>
+    <string name="error_restore_match">No se pudo restaurar el partido.</string>
+    <string name="error_save_profile">No se pudieron guardar los ajustes del perfil.</string>
+    <string name="error_delete_account_data">No se pudieron eliminar los datos locales de la cuenta.</string>
+    <string name="error_sign_in_required">Inicia sesión con Google para continuar.</string>
+    <string name="error_invalid_name">Ingresa un nombre válido.</string>
+    <string name="error_invalid_age">La edad debe estar entre 5 y 120 años.</string>
+    <string name="error_invalid_match_date">Elige una fecha válida para el partido.</string>
+    <string name="error_invalid_duration">La duración debe estar entre 1 y 600 minutos.</string>
+    <string name="error_invalid_rating">La calificación debe estar entre 1 y 5.</string>
+    <string name="error_record_wrong_account">Este registro pertenece a otra cuenta.</string>
+    <string name="error_generic_operation">No se pudo completar la operación. Inténtalo de nuevo.</string>
+
+    <!-- Accessibility -->
+    <string name="cd_clear_search">Limpiar búsqueda</string>
+    <string name="cd_decrease_games">Disminuir juegos de %1$s</string>
+    <string name="cd_increase_games">Aumentar juegos de %1$s</string>
+    <string name="cd_open_profile_settings">Abrir perfil y ajustes</string>
+    <string name="cd_open_match_details">Abrir detalles del partido</string>
+    <string name="cd_open_player_profile">Abrir perfil del jugador</string>
+    <string name="cd_select_rating">Seleccionar calificación de %1$d estrellas</string>
+    <string name="cd_toggle_option">Seleccionar %1$s</string>
+    <string name="cd_select_player_trigger">Seleccionar %1$s</string>
+    <string name="cd_toggle_tiebreak">Alternar resultado por tie-break</string>
+    <string name="cd_edit_age">Editar edad</string>
+    <string name="cd_open_recently_deleted">Abrir elementos eliminados recientemente</string>
+    <string name="cd_open_link">Abrir %1$s</string>
+    <string name="cd_run_backup_action">Ejecutar %1$s</string>
 </resources>

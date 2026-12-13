@@ -86,8 +86,12 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -96,6 +100,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.R
+import com.example.data.local.resolveTennisErrorResId
 import com.example.data.model.CourtSurface
 import com.example.data.model.MAX_POINTS_PER_SET
 import com.example.data.model.MAX_SETS_PER_MATCH
@@ -182,6 +187,7 @@ fun AddEditMatchScreen(
     ) -> Result<*>,
 ) {
     val tennisColors = LocalTennisColors.current
+    val context = LocalContext.current
     val appLocale = rememberAppLocale()
     val scope = rememberCoroutineScope()
     val formKey = existingMatch?.id ?: "new_match"
@@ -388,7 +394,13 @@ fun AddEditMatchScreen(
                                     .height(50.dp)
                                     .expressivePress(interactionSource, pressedScale = 0.96f)
                                     .clip(chipShape)
-                                    .clickable(interactionSource = interactionSource, indication = null) {
+                                    .semantics { this.selected = selected }
+                                    .clickable(
+                                        interactionSource = interactionSource,
+                                        indication = null,
+                                        role = Role.RadioButton,
+                                        onClickLabel = stringResource(R.string.cd_toggle_option, label),
+                                    ) {
                                         format = option
                                         if (option == MatchFormat.DOUBLES) {
                                             if (selectedTeammateId == selectedOpponentId) {
@@ -678,10 +690,13 @@ fun AddEditMatchScreen(
                                 .alpha(if (canSelectTieBreak) 1f else 0.55f)
                                 .expressivePress(tbInteraction, pressedScale = if (canSelectTieBreak) 0.97f else 1f)
                                 .clip(tbShape)
+                                .semantics { this.selected = tbActive }
                                 .clickable(
                                     enabled = canSelectTieBreak,
                                     interactionSource = tbInteraction,
                                     indication = null,
+                                    role = Role.Checkbox,
+                                    onClickLabel = stringResource(R.string.cd_toggle_tiebreak),
                                 ) {
                                     decidedByTieBreak = !decidedByTieBreak
                                 }
@@ -1029,7 +1044,14 @@ fun AddEditMatchScreen(
                             )
                             isSaving = false
                             res.onSuccess { onBack() }
-                                .onFailure { errorMsg = it.localizedMessage }
+                                .onFailure {
+                                    val fallback = if (existingMatch == null) {
+                                        R.string.error_save_match
+                                    } else {
+                                        R.string.error_update_match
+                                    }
+                                    errorMsg = context.getString(resolveTennisErrorResId(it, fallback))
+                                }
                         }
                     },
                     enabled = !isSaving,
@@ -1271,7 +1293,12 @@ private fun PlayerSelectorRow(
                 .height(50.dp)
                 .expressivePress(triggerInteraction, pressedScale = 0.98f)
                 .clip(triggerShape)
-                .clickable(interactionSource = triggerInteraction, indication = null) {
+                .clickable(
+                    interactionSource = triggerInteraction,
+                    indication = null,
+                    role = Role.DropdownList,
+                    onClickLabel = stringResource(R.string.cd_select_player_trigger, label),
+                ) {
                     searchQuery = ""
                     showPickerSheet = true
                 }
@@ -1432,7 +1459,10 @@ private fun PlayerSelectorRow(
                         trailingIcon = {
                             if (searchQuery.isNotEmpty()) {
                                 IconButton(onClick = { searchQuery = "" }) {
-                                    Icon(Icons.Rounded.Close, contentDescription = null)
+                                    Icon(
+                                        Icons.Rounded.Close,
+                                        contentDescription = stringResource(R.string.cd_clear_search),
+                                    )
                                 }
                             }
                         },
@@ -1543,10 +1573,13 @@ private fun PlayerSelectorRow(
                                     .minimumInteractiveComponentSize()
                                     .expressivePress(rowInteraction, pressedScale = if (rowEnabled) 0.98f else 1f)
                                     .clip(rowShape)
+                                    .semantics { this.selected = isSelected }
                                     .clickable(
                                         enabled = rowEnabled,
                                         interactionSource = rowInteraction,
                                         indication = null,
+                                        role = Role.RadioButton,
+                                        onClickLabel = stringResource(R.string.cd_toggle_option, player.fullName),
                                     ) {
                                         onSelect(player)
                                         showPickerSheet = false
@@ -1741,6 +1774,7 @@ private fun GameStepper(
                 shape = decShape,
                 border = BorderStroke(1.dp, tennisColors.cardBorder),
                 modifier = Modifier
+                    .minimumInteractiveComponentSize()
                     .size(40.dp)
                     .alpha(if (canDecrement) 1f else 0.38f)
                     .expressivePress(decInteraction, pressedScale = if (canDecrement) 0.88f else 1f)
@@ -1749,13 +1783,15 @@ private fun GameStepper(
                         enabled = canDecrement,
                         interactionSource = decInteraction,
                         indication = null,
+                        role = Role.Button,
+                        onClickLabel = stringResource(R.string.cd_decrease_games, label),
                         onClick = onDecrement,
                     ),
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Icon(
                         Icons.Rounded.Remove,
-                        contentDescription = null,
+                        contentDescription = stringResource(R.string.cd_decrease_games, label),
                         tint = MaterialTheme.colorScheme.onSurface,
                         modifier = Modifier.size(18.dp),
                     )
@@ -1781,6 +1817,7 @@ private fun GameStepper(
                 color = tennisColors.tennisGreen,
                 shape = incShape,
                 modifier = Modifier
+                    .minimumInteractiveComponentSize()
                     .size(40.dp)
                     .alpha(if (canIncrement) 1f else 0.38f)
                     .expressivePress(incInteraction, pressedScale = if (canIncrement) 0.88f else 1f)
@@ -1789,13 +1826,15 @@ private fun GameStepper(
                         enabled = canIncrement,
                         interactionSource = incInteraction,
                         indication = null,
+                        role = Role.Button,
+                        onClickLabel = stringResource(R.string.cd_increase_games, label),
                         onClick = onIncrement,
                     ),
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Icon(
                         Icons.Rounded.Add,
-                        contentDescription = null,
+                        contentDescription = stringResource(R.string.cd_increase_games, label),
                         tint = tennisColors.onTennisGreen,
                         modifier = Modifier.size(18.dp),
                     )

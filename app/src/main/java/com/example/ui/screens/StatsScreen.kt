@@ -36,6 +36,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.R
@@ -421,7 +422,13 @@ private fun AnalyticsOpponentRow(
             .fillMaxWidth()
             .expressivePress(interactionSource, pressedScale = 0.98f)
             .clip(rowShape)
-            .clickable(interactionSource = interactionSource, indication = null, onClick = onClick),
+            .clickable(
+                interactionSource = interactionSource,
+                indication = null,
+                role = Role.Button,
+                onClickLabel = stringResource(R.string.cd_open_player_profile),
+                onClick = onClick,
+            ),
     ) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(14.dp),

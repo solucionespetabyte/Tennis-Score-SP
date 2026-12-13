@@ -36,10 +36,15 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.example.R
 import com.example.ui.theme.LocalTennisColors
 
 fun <T> expressiveSpatialSpring() = spring<T>(
@@ -223,9 +228,12 @@ fun ExpressiveChipButton(
             .minimumInteractiveComponentSize()
             .expressivePress(interactionSource, pressedScale = 0.94f)
             .clip(shape)
+            .semantics { this.selected = selected }
             .clickable(
                 interactionSource = interactionSource,
                 indication = null,
+                role = Role.Checkbox,
+                onClickLabel = stringResource(R.string.cd_toggle_option, label),
                 onClick = onClick,
             ),
     ) {

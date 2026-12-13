@@ -146,7 +146,7 @@ fun AuthScreen(
                                     .allowRgb565(true)
                                     .build()
                             },
-                            contentDescription = "Tennis court illustration",
+                            contentDescription = stringResource(R.string.cd_court_hero),
                             modifier = Modifier.fillMaxSize(),
                             contentScale = ContentScale.Crop,
                         )
@@ -167,7 +167,7 @@ fun AuthScreen(
                                 .padding(16.dp),
                         ) {
                             Text(
-                                text = "SINGLES & DOUBLES",
+                                text = stringResource(R.string.auth_hero_badge),
                                 style = MaterialTheme.typography.labelMedium,
                                 fontWeight = FontWeight.Bold,
                                 color = tennisColors.onTennisGreen,

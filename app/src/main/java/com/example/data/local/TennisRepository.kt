@@ -1,5 +1,7 @@
 package com.example.data.local
 
+import androidx.annotation.StringRes
+import com.example.R
 import com.example.data.model.AppLanguage
 import com.example.data.model.AppTheme
 import com.example.data.model.CourtSurface
@@ -21,13 +23,45 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import java.util.UUID
 
+sealed class TennisDomainException(
+    @StringRes val messageResId: Int,
+    debugMessage: String,
+) : RuntimeException(debugMessage) {
+    class SignInRequired : TennisDomainException(R.string.error_sign_in_required, "User must be signed in with Google.")
+    class InvalidName : TennisDomainException(R.string.error_invalid_name, "Name must not be empty")
+    class InvalidAge : TennisDomainException(R.string.error_invalid_age, "Age must be between 5 and 120")
+    class OpponentRequired : TennisDomainException(R.string.match_validation_opponent, "Opponent required")
+    class DoublesDuplicatePlayer : TennisDomainException(R.string.match_validation_doubles_duplicate, "Each player in doubles can only be selected once")
+    class InvalidSets : TennisDomainException(R.string.match_validation_sets, "Between 1 and $MAX_SETS_PER_MATCH sets allowed")
+    class InvalidMatchDate : TennisDomainException(R.string.error_invalid_match_date, "Valid match date required")
+    class InvalidDuration : TennisDomainException(R.string.error_invalid_duration, "Duration must be between 1 and 600 minutes")
+    class InvalidRating : TennisDomainException(R.string.error_invalid_rating, "Rating must be 1..5")
+    class WrongAccountRecord : TennisDomainException(R.string.error_record_wrong_account, "Record belongs to another account")
+    class InvalidUserId : TennisDomainException(R.string.error_generic_operation, "User ID must not be blank")
+}
+
+@StringRes
+fun resolveTennisErrorResId(error: Throwable, @StringRes fallbackResId: Int): Int {
+    return when (error) {
+        is TennisDomainException -> error.messageResId
+        is SecurityException -> R.string.error_record_wrong_account
+        else -> fallbackResId
+    }
+}
+
+data class LocalUserSnapshot(
+    val profile: UserProfileEntity?,
+    val opponents: List<OpponentEntity>,
+    val matches: List<MatchEntity>,
+)
+
 class TennisRepository(
     private val dao: TennisDao,
     private val auth: FirebaseAuth = Firebase.auth,
 ) {
     private fun requireUserId(): String =
         auth.currentUser?.uid?.takeIf { it.isNotBlank() }
-            ?: throw IllegalStateException("User must be signed in with Google.")
+            ?: throw TennisDomainException.SignInRequired()
 
     fun observeUserProfile(userId: String): Flow<UserProfile?> =
         dao.observeUserProfile(userId).map { it?.toDomain() }
@@ -84,8 +118,8 @@ class TennisRepository(
     ): Result<Unit> = try {
         val uid = requireUserId()
         val cleanName = name.trim().take(80)
-        require(cleanName.isNotEmpty()) { "Name must not be empty" }
-        if (age != null) require(age in 5L..120L) { "Age must be between 5 and 120" }
+        if (cleanName.isEmpty()) throw TennisDomainException.InvalidName()
+        if (age != null && age !in 5L..120L) throw TennisDomainException.InvalidAge()
         val existing = dao.getUserProfileOnce(uid)
         val now = System.currentTimeMillis()
         dao.upsertUserProfile(
@@ -118,7 +152,7 @@ class TennisRepository(
         val uid = requireUserId()
         val cleanFirst = firstName.trim().take(50)
         val cleanLast = lastName.trim().take(50)
-        require(cleanFirst.isNotEmpty()) { "First name required" }
+        if (cleanFirst.isEmpty()) throw TennisDomainException.InvalidName()
 
         val id = UUID.randomUUID().toString()
         val now = System.currentTimeMillis()
@@ -149,14 +183,14 @@ class TennisRepository(
         notes: String?,
     ): Result<Unit> = try {
         val uid = requireUserId()
-        require(opponentId.isNotBlank())
+        if (opponentId.isBlank()) throw TennisDomainException.OpponentRequired()
         val cleanFirst = firstName.trim().take(50)
         val cleanLast = lastName.trim().take(50)
-        require(cleanFirst.isNotEmpty()) { "First name required" }
+        if (cleanFirst.isEmpty()) throw TennisDomainException.InvalidName()
 
         val owner = dao.getOpponentOwnerUserId(opponentId)
         if (owner != null && owner != uid) {
-            throw SecurityException("Player record belongs to another account")
+            throw TennisDomainException.WrongAccountRecord()
         }
         val existing = dao.getOpponentOnce(uid, opponentId)
         val now = System.currentTimeMillis()
@@ -233,18 +267,18 @@ class TennisRepository(
         rating: Long?,
     ): Result<String> = try {
         val uid = requireUserId()
-        require(opponentId.isNotBlank() && opponentName.isNotBlank()) { "Opponent required" }
-        require(sets.isNotEmpty() && sets.size <= MAX_SETS_PER_MATCH) { "Between 1 and $MAX_SETS_PER_MATCH sets allowed" }
-        require(matchDateMillis > 0L) { "Valid match date required" }
-        require(durationMinutes in 1L..600L) { "Duration must be between 1 and 600 minutes" }
-        if (rating != null) require(rating in 1L..5L) { "Rating must be 1..5" }
+        if (opponentId.isBlank() || opponentName.isBlank()) throw TennisDomainException.OpponentRequired()
+        if (sets.isEmpty() || sets.size > MAX_SETS_PER_MATCH) throw TennisDomainException.InvalidSets()
+        if (matchDateMillis <= 0L) throw TennisDomainException.InvalidMatchDate()
+        if (durationMinutes !in 1L..600L) throw TennisDomainException.InvalidDuration()
+        if (rating != null && rating !in 1L..5L) throw TennisDomainException.InvalidRating()
 
         val cleanTeammateId = teammateId?.takeIf { it.isNotBlank() }
         val cleanOpp2Id = opponent2Id?.takeIf { it.isNotBlank() }
         if (format == MatchFormat.DOUBLES) {
             val selectedIds = listOfNotNull(opponentId, cleanTeammateId, cleanOpp2Id)
-            require(selectedIds.size == selectedIds.toSet().size) {
-                "Each player in doubles can only be selected once"
+            if (selectedIds.size != selectedIds.toSet().size) {
+                throw TennisDomainException.DoublesDuplicatePlayer()
             }
         }
 
@@ -323,25 +357,26 @@ class TennisRepository(
         rating: Long?,
     ): Result<Unit> = try {
         val uid = requireUserId()
-        require(matchId.isNotBlank())
-        require(opponentId.isNotBlank() && opponentName.isNotBlank())
-        require(sets.isNotEmpty() && sets.size <= MAX_SETS_PER_MATCH)
-        require(matchDateMillis > 0L)
-        require(durationMinutes in 1L..600L)
-        if (rating != null) require(rating in 1L..5L)
+        if (matchId.isBlank() || opponentId.isBlank() || opponentName.isBlank()) {
+            throw TennisDomainException.OpponentRequired()
+        }
+        if (sets.isEmpty() || sets.size > MAX_SETS_PER_MATCH) throw TennisDomainException.InvalidSets()
+        if (matchDateMillis <= 0L) throw TennisDomainException.InvalidMatchDate()
+        if (durationMinutes !in 1L..600L) throw TennisDomainException.InvalidDuration()
+        if (rating != null && rating !in 1L..5L) throw TennisDomainException.InvalidRating()
 
         val cleanTeammateId = teammateId?.takeIf { it.isNotBlank() }
         val cleanOpp2Id = opponent2Id?.takeIf { it.isNotBlank() }
         if (format == MatchFormat.DOUBLES) {
             val selectedIds = listOfNotNull(opponentId, cleanTeammateId, cleanOpp2Id)
-            require(selectedIds.size == selectedIds.toSet().size) {
-                "Each player in doubles can only be selected once"
+            if (selectedIds.size != selectedIds.toSet().size) {
+                throw TennisDomainException.DoublesDuplicatePlayer()
             }
         }
 
         val owner = dao.getMatchOwnerUserId(matchId)
         if (owner != null && owner != uid) {
-            throw SecurityException("Match record belongs to another account")
+            throw TennisDomainException.WrongAccountRecord()
         }
         val existing = dao.getMatchOnce(uid, matchId)
         val now = System.currentTimeMillis()
@@ -451,8 +486,28 @@ class TennisRepository(
         Result.failure(e)
     }
 
+    suspend fun captureUserSnapshot(uid: String): LocalUserSnapshot? = try {
+        if (uid.isBlank()) null else LocalUserSnapshot(
+            profile = dao.getUserProfileOnce(uid),
+            opponents = dao.getAllOpponentsForUserOnce(uid),
+            matches = dao.getAllMatchesForUserOnce(uid),
+        )
+    } catch (e: CancellationException) {
+        throw e
+    } catch (_: Exception) {
+        null
+    }
+
+    suspend fun restoreUserSnapshot(snapshot: LocalUserSnapshot) {
+        dao.restoreUserSnapshotTransaction(
+            profile = snapshot.profile,
+            opponents = snapshot.opponents,
+            matches = snapshot.matches,
+        )
+    }
+
     suspend fun deleteAllUserDataForUid(uid: String): Result<Unit> = try {
-        require(uid.isNotBlank()) { "User ID must not be blank" }
+        if (uid.isBlank()) throw TennisDomainException.InvalidUserId()
         dao.deleteAllUserDataTransaction(uid)
         Result.success(Unit)
     } catch (e: CancellationException) {

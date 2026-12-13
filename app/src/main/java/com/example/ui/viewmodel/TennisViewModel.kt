@@ -2,11 +2,14 @@ package com.example.ui.viewmodel
 
 import android.content.res.Resources
 import android.util.Log
+import androidx.annotation.StringRes
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.R
 import com.example.data.local.BackupExportBundle
 import com.example.data.local.TennisBackupPayload
 import com.example.data.local.TennisRepository
+import com.example.data.local.resolveTennisErrorResId
 import com.example.data.model.AdvancedAnalytics
 import com.example.data.model.AppLanguage
 import com.example.data.model.AppTheme
@@ -23,20 +26,28 @@ import com.example.data.preferences.AppPreferencesStore
 import com.google.firebase.auth.FirebaseUser
 import java.util.Locale
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 sealed interface UiState<out T> {
     data object Loading : UiState<Nothing>
     data class Success<T>(val data: T) : UiState<T>
-    data class Error(val message: String) : UiState<Nothing>
+    data class Error(@StringRes val messageResId: Int) : UiState<Nothing>
+}
+
+sealed interface UiBannerMessage {
+    data class Resource(@StringRes val resId: Int) : UiBannerMessage
+    data class Text(val text: String) : UiBannerMessage
 }
 
 class TennisViewModel(
@@ -45,15 +56,15 @@ class TennisViewModel(
     private val currentUserId: String,
 ) : ViewModel() {
 
-    private val _statusBanner = MutableStateFlow<String?>(null)
-    val statusBanner: StateFlow<String?> = _statusBanner.asStateFlow()
+    private val _statusBanner = MutableStateFlow<UiBannerMessage?>(null)
+    val statusBanner: StateFlow<UiBannerMessage?> = _statusBanner.asStateFlow()
 
     val userProfileState: StateFlow<UiState<UserProfile?>> = repository.observeUserProfile(currentUserId)
         .map<UserProfile?, UiState<UserProfile?>> { UiState.Success(it) }
         .catch { error ->
             if (error is CancellationException) throw error
             Log.w(TAG, "Error observing profile", error)
-            emit(UiState.Error(error.message ?: "Failed to load profile"))
+            emit(UiState.Error(resolveTennisErrorResId(error, R.string.error_load_profile)))
         }
         .stateIn(
             scope = viewModelScope,
@@ -66,7 +77,7 @@ class TennisViewModel(
         .catch { error ->
             if (error is CancellationException) throw error
             Log.w(TAG, "Error observing opponents", error)
-            emit(UiState.Error(error.message ?: "Failed to load players"))
+            emit(UiState.Error(resolveTennisErrorResId(error, R.string.error_load_players)))
         }
         .stateIn(
             scope = viewModelScope,
@@ -87,7 +98,7 @@ class TennisViewModel(
         .catch { error ->
             if (error is CancellationException) throw error
             Log.w(TAG, "Error observing matches", error)
-            emit(UiState.Error(error.message ?: "Failed to load matches"))
+            emit(UiState.Error(resolveTennisErrorResId(error, R.string.error_load_matches)))
         }
         .stateIn(
             scope = viewModelScope,
@@ -130,7 +141,11 @@ class TennisViewModel(
     }
 
     fun showStatusMessage(message: String) {
-        _statusBanner.value = message
+        _statusBanner.value = UiBannerMessage.Text(message)
+    }
+
+    fun showStatusResource(@StringRes resId: Int) {
+        _statusBanner.value = UiBannerMessage.Resource(resId)
     }
 
     fun clearStatusBanner() {
@@ -149,7 +164,9 @@ class TennisViewModel(
             club = club,
             notes = notes,
         )
-        result.onFailure { _statusBanner.value = it.localizedMessage ?: "Failed to save player" }
+        result.onFailure {
+            _statusBanner.value = UiBannerMessage.Resource(resolveTennisErrorResId(it, R.string.error_save_player))
+        }
         return result
     }
 
@@ -167,13 +184,17 @@ class TennisViewModel(
             club = club,
             notes = notes,
         )
-        result.onFailure { _statusBanner.value = it.localizedMessage ?: "Failed to update player" }
+        result.onFailure {
+            _statusBanner.value = UiBannerMessage.Resource(resolveTennisErrorResId(it, R.string.error_update_player))
+        }
         return result
     }
 
     suspend fun deleteOpponent(opponentId: String): Result<Unit> {
         val result = repository.deleteOpponent(opponentId)
-        result.onFailure { _statusBanner.value = it.localizedMessage ?: "Failed to delete player" }
+        result.onFailure {
+            _statusBanner.value = UiBannerMessage.Resource(resolveTennisErrorResId(it, R.string.error_delete_player))
+        }
         return result
     }
 
@@ -215,7 +236,9 @@ class TennisViewModel(
             notes = notes,
             rating = rating,
         )
-        res.onFailure { _statusBanner.value = it.localizedMessage ?: "Failed to save match" }
+        res.onFailure {
+            _statusBanner.value = UiBannerMessage.Resource(resolveTennisErrorResId(it, R.string.error_save_match))
+        }
         return res
     }
 
@@ -259,48 +282,91 @@ class TennisViewModel(
             notes = notes,
             rating = rating,
         )
-        res.onFailure { _statusBanner.value = it.localizedMessage ?: "Failed to update match" }
+        res.onFailure {
+            _statusBanner.value = UiBannerMessage.Resource(resolveTennisErrorResId(it, R.string.error_update_match))
+        }
         return res
     }
 
     fun setMatchArchived(matchId: String, archived: Boolean) {
         viewModelScope.launch {
             repository.setMatchArchived(matchId, archived)
-                .onFailure { _statusBanner.value = it.localizedMessage ?: "Failed to update archive state" }
+                .onFailure {
+                    _statusBanner.value = UiBannerMessage.Resource(resolveTennisErrorResId(it, R.string.error_archive_match))
+                }
         }
     }
 
     suspend fun deleteMatch(matchId: String): Result<Unit> {
         val res = repository.deleteMatch(matchId)
-        res.onFailure { _statusBanner.value = it.localizedMessage ?: "Failed to delete match" }
+        res.onFailure {
+            _statusBanner.value = UiBannerMessage.Resource(resolveTennisErrorResId(it, R.string.error_delete_match))
+        }
         return res
     }
 
     fun restoreMatch(matchId: String) {
         viewModelScope.launch {
             repository.restoreMatch(matchId)
-                .onFailure { _statusBanner.value = it.localizedMessage ?: "Failed to restore match" }
+                .onFailure {
+                    _statusBanner.value = UiBannerMessage.Resource(resolveTennisErrorResId(it, R.string.error_restore_match))
+                }
         }
     }
 
     fun deleteMatchPermanently(matchId: String) {
         viewModelScope.launch {
             repository.deleteMatchPermanently(matchId)
-                .onFailure { _statusBanner.value = it.localizedMessage ?: "Failed to delete match" }
+                .onFailure {
+                    _statusBanner.value = UiBannerMessage.Resource(resolveTennisErrorResId(it, R.string.error_delete_match))
+                }
         }
     }
 
     fun restoreOpponent(opponentId: String) {
         viewModelScope.launch {
             repository.restoreOpponent(opponentId)
-                .onFailure { _statusBanner.value = it.localizedMessage ?: "Failed to restore player" }
+                .onFailure {
+                    _statusBanner.value = UiBannerMessage.Resource(resolveTennisErrorResId(it, R.string.error_restore_player))
+                }
         }
     }
 
     fun deleteOpponentPermanently(opponentId: String) {
         viewModelScope.launch {
             repository.deleteOpponentPermanently(opponentId)
-                .onFailure { _statusBanner.value = it.localizedMessage ?: "Failed to delete player" }
+                .onFailure {
+                    _statusBanner.value = UiBannerMessage.Resource(resolveTennisErrorResId(it, R.string.error_delete_player))
+                }
+        }
+    }
+
+    suspend fun captureLocalRollback(uid: String): suspend () -> Unit {
+        val dbSnapshot = repository.captureUserSnapshot(uid)
+        val prefsSnapshot = try {
+            prefsStore.preferences.first()
+        } catch (_: Exception) {
+            null
+        }
+        return {
+            withContext(NonCancellable) {
+                if (dbSnapshot != null) {
+                    try {
+                        repository.restoreUserSnapshot(dbSnapshot)
+                    } catch (e: Exception) {
+                        Log.w(TAG, "Failed to restore DB snapshot during rollback", e)
+                    }
+                }
+                if (prefsSnapshot != null) {
+                    try {
+                        prefsStore.setTheme(prefsSnapshot.theme)
+                        prefsStore.setLanguage(prefsSnapshot.language)
+                        prefsStore.setDefaultSurface(prefsSnapshot.defaultSurface)
+                    } catch (e: Exception) {
+                        Log.w(TAG, "Failed to restore preferences during rollback", e)
+                    }
+                }
+            }
         }
     }
 
@@ -309,7 +375,9 @@ class TennisViewModel(
         if (res.isSuccess) {
             prefsStore.clear()
         } else {
-            res.onFailure { _statusBanner.value = it.localizedMessage ?: "Failed to delete account data" }
+            res.onFailure {
+                _statusBanner.value = UiBannerMessage.Resource(resolveTennisErrorResId(it, R.string.error_delete_account_data))
+            }
         }
         return res
     }
@@ -332,19 +400,39 @@ class TennisViewModel(
             language = language,
             theme = theme,
         )
-        res.onFailure { _statusBanner.value = it.localizedMessage ?: "Failed to save profile" }
+        res.onFailure {
+            _statusBanner.value = UiBannerMessage.Resource(resolveTennisErrorResId(it, R.string.error_save_profile))
+        }
         return res
+    }
+
+    fun syncLanguageToProfile(language: AppLanguage, currentProfile: UserProfile?) {
+        val profile = currentProfile ?: return
+        if (profile.languageEnum == language) return
+        viewModelScope.launch {
+            repository.updateUserProfile(
+                name = profile.name.ifBlank { "Tennis Player" },
+                age = profile.age,
+                dominantHand = profile.handEnum,
+                language = language,
+                theme = profile.themeEnum,
+            )
+        }
     }
 
     suspend fun exportBackupJson(defaultSurface: CourtSurface): Result<BackupExportBundle> {
         val res = repository.exportBackupJson(defaultSurface)
-        res.onFailure { _statusBanner.value = it.localizedMessage ?: "Failed to export backup" }
+        res.onFailure {
+            _statusBanner.value = UiBannerMessage.Resource(R.string.backup_export_error)
+        }
         return res
     }
 
     fun parseBackupJson(rawJson: String): Result<TennisBackupPayload> {
         val res = repository.parseBackupJson(rawJson)
-        res.onFailure { _statusBanner.value = it.localizedMessage ?: "Invalid backup file" }
+        res.onFailure {
+            _statusBanner.value = UiBannerMessage.Resource(R.string.backup_import_error)
+        }
         return res
     }
 
@@ -357,7 +445,7 @@ class TennisViewModel(
                 prefs.defaultSurface?.let { prefsStore.setDefaultSurface(it) }
             }
         }.onFailure {
-            _statusBanner.value = it.localizedMessage ?: "Failed to import backup"
+            _statusBanner.value = UiBannerMessage.Resource(R.string.backup_import_error)
         }
         return res
     }

@@ -39,12 +39,14 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import com.example.R
+import com.example.data.local.resolveTennisErrorResId
 import com.example.data.model.Opponent
 import com.example.ui.components.ExpressiveButton
 import com.example.ui.components.ExpressiveTextButton
@@ -64,6 +66,7 @@ fun CreateEditOpponentScreen(
     ) -> Result<*>,
 ) {
     val tennisColors = LocalTennisColors.current
+    val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
     var firstName by remember(existingOpponent) { mutableStateOf(existingOpponent?.firstName ?: "") }
@@ -212,7 +215,14 @@ fun CreateEditOpponentScreen(
                             )
                             isSaving = false
                             result.onSuccess { onBack() }
-                                .onFailure { errorMsg = it.localizedMessage }
+                                .onFailure {
+                                    val fallback = if (existingOpponent == null) {
+                                        R.string.error_save_player
+                                    } else {
+                                        R.string.error_update_player
+                                    }
+                                    errorMsg = context.getString(resolveTennisErrorResId(it, fallback))
+                                }
                         }
                     },
                     enabled = !isSaving,
@@ -250,6 +260,7 @@ fun InlineCreateOpponentDialog(
     onCreated: (String) -> Unit,
 ) {
     val tennisColors = LocalTennisColors.current
+    val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val parsedParts = remember(initialName) {
         val trimmed = initialName.trim()
@@ -326,7 +337,9 @@ fun InlineCreateOpponentDialog(
                         val res = onCreate(firstName.trim(), lastName.trim(), club.trim().ifBlank { null })
                         isSaving = false
                         res.onSuccess { newId -> onCreated(newId) }
-                            .onFailure { errorMsg = it.localizedMessage }
+                            .onFailure {
+                                errorMsg = context.getString(resolveTennisErrorResId(it, R.string.error_save_player))
+                            }
                     }
                 },
                 enabled = !isSaving,

@@ -75,7 +75,12 @@ data class OpponentEntity(
 
 @Entity(
     tableName = "matches",
-    indices = [Index(value = ["userId", "matchDateMillis"])],
+    indices = [
+        Index(value = ["userId", "matchDateMillis"]),
+        Index(value = ["opponentId"]),
+        Index(value = ["teammateId"]),
+        Index(value = ["opponent2Id"]),
+    ],
 )
 data class MatchEntity(
     @PrimaryKey val id: String,

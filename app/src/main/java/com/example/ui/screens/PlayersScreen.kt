@@ -129,7 +129,10 @@ fun PlayersScreen(
                 trailingIcon = {
                     if (query.isNotEmpty()) {
                         IconButton(onClick = { query = "" }) {
-                            Icon(Icons.Rounded.Close, contentDescription = null)
+                            Icon(
+                                Icons.Rounded.Close,
+                                contentDescription = stringResource(R.string.cd_clear_search),
+                            )
                         }
                     }
                 },
@@ -176,7 +179,7 @@ fun PlayersScreen(
                     modifier = Modifier.fillMaxSize().padding(24.dp),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Text(opponentsState.message, color = tennisColors.warning)
+                    Text(stringResource(opponentsState.messageResId), color = tennisColors.warning)
                 }
                 is UiState.Success -> {
                     if (filteredH2h.isEmpty()) {

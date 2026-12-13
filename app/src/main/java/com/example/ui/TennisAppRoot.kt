@@ -4,6 +4,7 @@ import android.content.Context
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
+import androidx.appcompat.app.AppCompatDelegate
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
@@ -75,6 +76,7 @@ import com.example.ui.screens.RecentlyDeletedScreen
 import com.example.ui.screens.StatsScreen
 import com.example.ui.theme.LocalTennisColors
 import com.example.ui.viewmodel.TennisViewModel
+import com.example.ui.viewmodel.UiBannerMessage
 import com.example.ui.viewmodel.UiState
 import com.google.firebase.auth.FirebaseUser
 
@@ -163,11 +165,23 @@ fun TennisAppAuthenticatedRoot(
     val avatarUrl = profile?.avatarUrl ?: firebaseUser.photoUrl?.toString()
     val email = profile?.email?.takeIf { it.isNotBlank() } ?: firebaseUser.email.orEmpty()
 
-    // Sync profile preferences into DataStore once loaded if user didn't override locally
-    LaunchedEffect(profile?.theme, profile?.language) {
+    // Seed theme/language from stored profile only if not yet overridden, and sync OS per-app language changes to Room
+    LaunchedEffect(profile?.userId) {
+        val loaded = profile ?: return@LaunchedEffect
+        if (loaded.themeEnum != currentTheme && currentTheme == AppTheme.SYSTEM) {
+            prefsStore.setTheme(loaded.themeEnum)
+        }
+        if (AppCompatDelegate.getApplicationLocales().isEmpty &&
+            currentLanguage == AppLanguage.SYSTEM &&
+            loaded.languageEnum != AppLanguage.SYSTEM
+        ) {
+            prefsStore.setLanguage(loaded.languageEnum)
+        }
+    }
+
+    LaunchedEffect(currentLanguage, profile?.userId) {
         if (profile != null) {
-            if (profile.themeEnum != currentTheme) prefsStore.setTheme(profile.themeEnum)
-            if (profile.languageEnum != currentLanguage) prefsStore.setLanguage(profile.languageEnum)
+            viewModel.syncLanguageToProfile(currentLanguage, profile)
         }
     }
 
@@ -189,8 +203,12 @@ fun TennisAppAuthenticatedRoot(
     val snackbarHostState = remember { SnackbarHostState() }
 
     LaunchedEffect(statusBanner) {
-        statusBanner?.let {
-            snackbarHostState.showSnackbar(it)
+        statusBanner?.let { banner ->
+            val message = when (banner) {
+                is UiBannerMessage.Resource -> context.getString(banner.resId)
+                is UiBannerMessage.Text -> banner.text
+            }
+            snackbarHostState.showSnackbar(message)
             viewModel.clearStatusBanner()
         }
     }
@@ -450,6 +468,7 @@ fun TennisAppAuthenticatedRoot(
                                     context = context,
                                     credentialManager = credentialManager,
                                     onPrepareAuthTransition = onPrepareAuthTransition,
+                                    onCaptureRollback = { uid -> viewModel.captureLocalRollback(uid) },
                                     onDeleteLocalData = { uid -> viewModel.deleteLocalUserDataForUid(uid) },
                                 )
                             },
@@ -458,6 +477,7 @@ fun TennisAppAuthenticatedRoot(
                                     context = context,
                                     credentialManager = credentialManager,
                                     onPrepareAuthTransition = onPrepareAuthTransition,
+                                    onCaptureRollback = { uid -> viewModel.captureLocalRollback(uid) },
                                     onDeleteLocalData = { uid -> viewModel.deleteLocalUserDataForUid(uid) },
                                 )
                             },

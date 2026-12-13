@@ -51,6 +51,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.R
@@ -216,7 +219,13 @@ fun MatchesScreen(
                                 .height(42.dp)
                                 .expressivePress(tabInteraction, pressedScale = 0.96f)
                                 .clip(tabShape)
-                                .clickable(interactionSource = tabInteraction, indication = null) {
+                                .semantics { selected = isSelected }
+                                .clickable(
+                                    interactionSource = tabInteraction,
+                                    indication = null,
+                                    role = Role.Tab,
+                                    onClickLabel = stringResource(R.string.cd_toggle_option, label),
+                                ) {
                                     showArchived = archivedTab
                                 },
                         ) {
@@ -241,7 +250,10 @@ fun MatchesScreen(
                 trailingIcon = {
                     if (query.isNotEmpty()) {
                         IconButton(onClick = { query = "" }) {
-                            Icon(Icons.Rounded.Close, contentDescription = null)
+                            Icon(
+                                Icons.Rounded.Close,
+                                contentDescription = stringResource(R.string.cd_clear_search),
+                            )
                         }
                     }
                 },
@@ -334,7 +346,7 @@ fun MatchesScreen(
                     modifier = Modifier.fillMaxSize().padding(24.dp),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Text(matchesState.message, color = tennisColors.warning)
+                    Text(stringResource(matchesState.messageResId), color = tennisColors.warning)
                 }
                 is UiState.Success -> {
                     if (filtered.isEmpty()) {

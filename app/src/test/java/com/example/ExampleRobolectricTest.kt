@@ -1,11 +1,11 @@
 package com.example
 
 import android.content.Context
+import android.content.res.Configuration
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.ui.platform.LocalContext
+import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.room.Room
 import androidx.sqlite.db.SupportSQLiteDatabase
@@ -16,7 +16,9 @@ import com.example.data.local.MatchEntity
 import com.example.data.local.OpponentEntity
 import com.example.data.local.TennisBackupManager
 import com.example.data.local.TennisDatabase
+import com.example.data.local.TennisDomainException
 import com.example.data.local.UserProfileEntity
+import com.example.data.local.resolveTennisErrorResId
 import com.example.data.model.AppLanguage
 import com.example.data.model.AppTheme
 import com.example.data.model.CourtSurface
@@ -35,6 +37,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
@@ -224,20 +227,34 @@ class ExampleRobolectricTest {
     }
 
     @Test
-    fun `localized context preserves ActivityResultRegistryOwner for file launchers`() {
-        val localized = createLocalizedContext(composeRule.activity, AppLanguage.ES)
+    fun `per-app language helper maps locales and preserves ActivityResultRegistryOwner`() {
+        val controller = Robolectric.buildActivity(AppCompatActivity::class.java).create()
+        try {
+            applyAppLanguage(AppLanguage.ES)
+            assertEquals(AppLanguage.ES, resolveCurrentAppLanguage())
+            applyAppLanguage(AppLanguage.EN)
+            assertEquals(AppLanguage.EN, resolveCurrentAppLanguage())
+            applyAppLanguage(AppLanguage.SYSTEM)
+            assertEquals(AppLanguage.SYSTEM, resolveCurrentAppLanguage())
+        } finally {
+            controller.destroy()
+        }
+
+        val spanishConfig = Configuration(composeRule.activity.resources.configuration).apply {
+            setLocale(AppLanguage.ES.toLocale())
+        }
+        val spanishContext = composeRule.activity.createConfigurationContext(spanishConfig)
+        assertEquals("Perfil y Ajustes", spanishContext.getString(R.string.profile_settings_title))
+
         var launcherCreated = false
         composeRule.setContent {
-            CompositionLocalProvider(LocalContext provides localized) {
-                rememberLauncherForActivityResult(
-                    contract = ActivityResultContracts.CreateDocument("application/json"),
-                ) {}
-                launcherCreated = true
-            }
+            rememberLauncherForActivityResult(
+                contract = ActivityResultContracts.CreateDocument("application/json"),
+            ) {}
+            launcherCreated = true
         }
         composeRule.waitForIdle()
         assertTrue(launcherCreated)
-        assertEquals("Perfil y Ajustes", localized.getString(R.string.profile_settings_title))
     }
 
     @Test
@@ -576,5 +593,191 @@ class ExampleRobolectricTest {
         } finally {
             db.close()
         }
+    }
+
+    @Test
+    fun `migration 4 to 5 adds foreign key indices on matches and preserves rows`() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val callback = object : SupportSQLiteOpenHelper.Callback(4) {
+            override fun onCreate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS matches (
+                        id TEXT NOT NULL PRIMARY KEY,
+                        userId TEXT NOT NULL,
+                        opponentId TEXT NOT NULL,
+                        opponentName TEXT NOT NULL,
+                        opponentClub TEXT,
+                        teammateId TEXT,
+                        teammateName TEXT,
+                        opponent2Id TEXT,
+                        opponent2Name TEXT,
+                        sport TEXT NOT NULL,
+                        format TEXT NOT NULL,
+                        surface TEXT NOT NULL,
+                        matchDateMillis INTEGER NOT NULL,
+                        durationMinutes INTEGER NOT NULL,
+                        location TEXT,
+                        result TEXT NOT NULL,
+                        decidedByTieBreak INTEGER NOT NULL,
+                        setsJson TEXT NOT NULL,
+                        notes TEXT,
+                        rating INTEGER,
+                        archived INTEGER NOT NULL,
+                        deletedAtMillis INTEGER,
+                        createdAtMillis INTEGER NOT NULL,
+                        updatedAtMillis INTEGER NOT NULL
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    """
+                    INSERT INTO matches (
+                        id, userId, opponentId, opponentName, opponentClub, teammateId, teammateName,
+                        opponent2Id, opponent2Name, sport, format, surface, matchDateMillis,
+                        durationMinutes, location, result, decidedByTieBreak, setsJson, notes, rating,
+                        archived, deletedAtMillis, createdAtMillis, updatedAtMillis
+                    ) VALUES (
+                        'm-1', 'u-1', 'opp-1', 'Rafael Nadal', 'Rafa Academy', NULL, NULL,
+                        NULL, NULL, 'TENNIS', 'SINGLES', 'CLAY', 1700000000000,
+                        90, NULL, 'WON', 0, '[]', NULL, 5,
+                        0, NULL, 1000, 1000
+                    )
+                    """.trimIndent()
+                )
+            }
+
+            override fun onUpgrade(db: SupportSQLiteDatabase, oldVersion: Int, newVersion: Int) = Unit
+        }
+        val config = SupportSQLiteOpenHelper.Configuration.builder(context)
+            .name(null)
+            .callback(callback)
+            .build()
+        val helper = FrameworkSQLiteOpenHelperFactory().create(config)
+        val db = helper.writableDatabase
+        try {
+            TennisDatabase.MIGRATION_4_5.migrate(db)
+
+            val indexes = mutableSetOf<String>()
+            db.query("PRAGMA index_list(matches)").use { cursor ->
+                val nameIdx = cursor.getColumnIndexOrThrow("name")
+                while (cursor.moveToNext()) {
+                    indexes.add(cursor.getString(nameIdx))
+                }
+            }
+            assertTrue("opponentId index should exist", "index_matches_opponentId" in indexes)
+            assertTrue("teammateId index should exist", "index_matches_teammateId" in indexes)
+            assertTrue("opponent2Id index should exist", "index_matches_opponent2Id" in indexes)
+
+            db.query("SELECT id, opponentId, opponentName FROM matches WHERE id = 'm-1'").use { cursor ->
+                assertTrue(cursor.moveToFirst())
+                assertEquals("opp-1", cursor.getString(1))
+                assertEquals("Rafael Nadal", cursor.getString(2))
+            }
+        } finally {
+            db.close()
+            helper.close()
+        }
+    }
+
+    @Test
+    fun `delete and restore user snapshot preserves isolation and restores deleted data`() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val db = Room.inMemoryDatabaseBuilder(context, TennisDatabase::class.java)
+            .allowMainThreadQueries()
+            .build()
+        try {
+            val dao = db.tennisDao()
+            val profile1 = UserProfileEntity(
+                userId = "u1",
+                name = "Player One",
+                email = "one@example.com",
+                avatarUrl = null,
+                age = 30L,
+                dominantHand = DominantHand.RIGHT.name,
+                language = AppLanguage.EN.name,
+                theme = AppTheme.LIGHT.name,
+                createdAtMillis = 100L,
+                updatedAtMillis = 100L,
+            )
+            val profile2 = profile1.copy(userId = "u2", name = "Player Two")
+            dao.upsertUserProfile(profile1)
+            dao.upsertUserProfile(profile2)
+
+            val opp1 = OpponentEntity(
+                id = "o1",
+                userId = "u1",
+                firstName = "Novak",
+                lastName = "Djokovic",
+                club = "Belgrade",
+                notes = null,
+                createdAtMillis = 100L,
+                updatedAtMillis = 100L,
+            )
+            val opp2 = opp1.copy(id = "o2", userId = "u2", firstName = "Andy", lastName = "Murray")
+            dao.upsertOpponents(listOf(opp1, opp2))
+
+            val match1 = MatchEntity(
+                id = "m1",
+                userId = "u1",
+                opponentId = "o1",
+                opponentName = "Novak Djokovic",
+                opponentClub = "Belgrade",
+                teammateId = null,
+                teammateName = null,
+                opponent2Id = null,
+                opponent2Name = null,
+                sport = "TENNIS",
+                format = MatchFormat.SINGLES.name,
+                surface = CourtSurface.HARD.name,
+                matchDateMillis = 1700000000000L,
+                durationMinutes = 80L,
+                location = null,
+                result = MatchResult.WON.name,
+                decidedByTieBreak = false,
+                sets = listOf(MatchSetItem(1L, 6L, 4L)),
+                notes = null,
+                rating = 4L,
+                archived = false,
+                deletedAtMillis = null,
+                createdAtMillis = 100L,
+                updatedAtMillis = 100L,
+            )
+            val match2 = match1.copy(id = "m2", userId = "u2", opponentId = "o2", opponentName = "Andy Murray")
+            dao.upsertMatches(listOf(match1, match2))
+
+            dao.deleteAllUserDataTransaction("u1")
+            assertEquals(null, dao.getUserProfileOnce("u1"))
+            assertTrue(dao.getAllOpponentsForUserOnce("u1").isEmpty())
+            assertTrue(dao.getAllMatchesForUserOnce("u1").isEmpty())
+            assertNotNull(dao.getUserProfileOnce("u2"))
+
+            dao.restoreUserSnapshotTransaction(
+                profile = profile1,
+                opponents = listOf(opp1),
+                matches = listOf(match1),
+            )
+            assertEquals("Player One", dao.getUserProfileOnce("u1")?.name)
+            assertEquals(1, dao.getAllOpponentsForUserOnce("u1").size)
+            assertEquals(1, dao.getAllMatchesForUserOnce("u1").size)
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
+    fun `domain and security errors map to localized string resources`() {
+        assertEquals(
+            R.string.error_record_wrong_account,
+            resolveTennisErrorResId(TennisDomainException.WrongAccountRecord(), R.string.error_generic_operation),
+        )
+        assertEquals(
+            R.string.error_record_wrong_account,
+            resolveTennisErrorResId(SecurityException("Match belongs to another account"), R.string.error_save_match),
+        )
+        assertEquals(
+            R.string.error_save_match,
+            resolveTennisErrorResId(IllegalStateException("Unexpected internal state"), R.string.error_save_match),
+        )
     }
 }

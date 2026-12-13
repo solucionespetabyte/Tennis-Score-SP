@@ -224,7 +224,7 @@ fun HomeScreen(
                 is UiState.Error -> item {
                     EmptyNoticeCard(
                         icon = Icons.Rounded.SportsTennis,
-                        title = matchesState.message,
+                        title = stringResource(matchesState.messageResId),
                         subtitle = "",
                     )
                 }

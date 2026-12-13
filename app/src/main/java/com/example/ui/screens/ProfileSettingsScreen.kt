@@ -71,6 +71,9 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
@@ -406,7 +409,12 @@ fun ProfileSettingsScreen(
                                 .fillMaxWidth()
                                 .expressivePress(ageInteraction, pressedScale = 0.98f)
                                 .clip(RoundedCornerShape(12.dp))
-                                .clickable(interactionSource = ageInteraction, indication = null) {
+                                .clickable(
+                                    interactionSource = ageInteraction,
+                                    indication = null,
+                                    role = Role.Button,
+                                    onClickLabel = stringResource(R.string.cd_edit_age),
+                                ) {
                                     showAgeDialog = true
                                 }
                                 .padding(vertical = 4.dp)
@@ -533,6 +541,8 @@ fun ProfileSettingsScreen(
                             .clickable(
                                 interactionSource = deletedInteraction,
                                 indication = null,
+                                role = Role.Button,
+                                onClickLabel = stringResource(R.string.cd_open_recently_deleted),
                                 onClick = onOpenRecentlyDeleted,
                             )
                             .padding(vertical = 2.dp)
@@ -1020,6 +1030,7 @@ private fun <T> SettingsSegmentedBar(
                     animationSpec = expressiveEffectSpring(),
                     label = "seg_fg",
                 )
+                val optionLabel = labelFor(option)
                 Surface(
                     color = segBg,
                     shape = segShape,
@@ -1028,13 +1039,19 @@ private fun <T> SettingsSegmentedBar(
                         .height(40.dp)
                         .expressivePress(segInteraction, pressedScale = 0.95f)
                         .clip(segShape)
-                        .clickable(interactionSource = segInteraction, indication = null) {
+                        .semantics { this.selected = isSelected }
+                        .clickable(
+                            interactionSource = segInteraction,
+                            indication = null,
+                            role = Role.Tab,
+                            onClickLabel = stringResource(R.string.cd_toggle_option, optionLabel),
+                        ) {
                             onSelect(option)
                         },
                 ) {
                     Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 6.dp)) {
                         Text(
-                            text = labelFor(option),
+                            text = optionLabel,
                             style = MaterialTheme.typography.labelLarge,
                             fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
                             color = segFg,
@@ -1061,7 +1078,13 @@ private fun AboutLinkRow(
             .fillMaxWidth()
             .expressivePress(interactionSource, pressedScale = 0.98f)
             .clip(RoundedCornerShape(10.dp))
-            .clickable(interactionSource = interactionSource, indication = null, onClick = onClick)
+            .clickable(
+                interactionSource = interactionSource,
+                indication = null,
+                role = Role.Button,
+                onClickLabel = stringResource(R.string.cd_open_link, label),
+                onClick = onClick,
+            )
             .padding(vertical = 4.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
@@ -1101,6 +1124,8 @@ private fun BackupActionRow(
                 enabled = enabled,
                 interactionSource = interactionSource,
                 indication = null,
+                role = Role.Button,
+                onClickLabel = stringResource(R.string.cd_run_backup_action, title),
                 onClick = onClick,
             )
             .padding(vertical = 4.dp),

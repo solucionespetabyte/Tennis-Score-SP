@@ -58,6 +58,9 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -154,7 +157,13 @@ fun TennisTopHeader(
                     .size(44.dp)
                     .expressivePress(avatarInteraction, pressedScale = 0.92f)
                     .clip(CircleShape)
-                    .clickable(interactionSource = avatarInteraction, indication = null, onClick = onAvatarClick)
+                    .clickable(
+                        interactionSource = avatarInteraction,
+                        indication = null,
+                        role = Role.Button,
+                        onClickLabel = stringResource(R.string.cd_open_profile_settings),
+                        onClick = onAvatarClick,
+                    )
                     .testTag("profile_avatar_button"),
                 contentAlignment = Alignment.Center,
             ) {
@@ -408,7 +417,13 @@ fun MatchSummaryCard(
             .fillMaxWidth()
             .expressivePress(interactionSource, pressedScale = 0.98f)
             .clip(cardShape)
-            .clickable(interactionSource = interactionSource, indication = null, onClick = onClick)
+            .clickable(
+                interactionSource = interactionSource,
+                indication = null,
+                role = Role.Button,
+                onClickLabel = stringResource(R.string.cd_open_match_details),
+                onClick = onClick,
+            )
             .testTag("match_card_${match.id}"),
     ) {
         Column(
@@ -552,7 +567,13 @@ fun OpponentListCard(
             .fillMaxWidth()
             .expressivePress(interactionSource, pressedScale = 0.98f)
             .clip(cardShape)
-            .clickable(interactionSource = interactionSource, indication = null, onClick = onClick)
+            .clickable(
+                interactionSource = interactionSource,
+                indication = null,
+                role = Role.Button,
+                onClickLabel = stringResource(R.string.cd_open_player_profile),
+                onClick = onClick,
+            )
             .testTag("opponent_card_${opponent.id}"),
     ) {
         Row(
@@ -671,7 +692,13 @@ fun RatingPickerRow(
                     .height(58.dp)
                     .expressivePress(interactionSource, pressedScale = 0.93f)
                     .clip(shape)
-                    .clickable(interactionSource = interactionSource, indication = null) {
+                    .semantics { this.selected = selected }
+                    .clickable(
+                        interactionSource = interactionSource,
+                        indication = null,
+                        role = Role.RadioButton,
+                        onClickLabel = stringResource(R.string.cd_select_rating, value.toInt()),
+                    ) {
                         onSelectRating(if (selected) null else value)
                     }
                     .testTag("rating_option_$value"),
@@ -758,7 +785,12 @@ fun TennisBottomBar(
                         .expressivePress(fabInteraction, pressedScale = 0.90f)
                         .shadow(6.dp, fabShape)
                         .clip(fabShape)
-                        .clickable(interactionSource = fabInteraction, indication = null) {
+                        .clickable(
+                            interactionSource = fabInteraction,
+                            indication = null,
+                            role = Role.Button,
+                            onClickLabel = stringResource(R.string.nav_add_match),
+                        ) {
                             onNavigate(BottomTab.ADD_MATCH)
                         }
                         .testTag("nav_add_match"),
@@ -823,7 +855,14 @@ private fun BottomNavTabItem(
             .minimumInteractiveComponentSize()
             .expressivePress(interactionSource, pressedScale = 0.92f)
             .clip(RoundedCornerShape(14.dp))
-            .clickable(interactionSource = interactionSource, indication = null, onClick = onClick)
+            .semantics { this.selected = selected }
+            .clickable(
+                interactionSource = interactionSource,
+                indication = null,
+                role = Role.Tab,
+                onClickLabel = label,
+                onClick = onClick,
+            )
             .padding(vertical = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(2.dp),
@@ -836,7 +875,7 @@ private fun BottomNavTabItem(
         ) {
             Icon(
                 imageVector = icon,
-                contentDescription = label,
+                contentDescription = null,
                 tint = contentColor,
                 modifier = Modifier.size(22.dp),
             )
