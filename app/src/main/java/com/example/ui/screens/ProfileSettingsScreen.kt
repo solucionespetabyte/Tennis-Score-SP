@@ -109,7 +109,7 @@ import java.util.Date
 import java.util.Locale
 
 private const val PRIVACY_POLICY_URL = "https://solucionespetabyte.com/privacidad-tennisscoresp"
-private const val DELETE_ACCOUNT_WEB_URL = "https://solucionespetabyte.com/eliminar-cuenta-tennisscoresp"
+private const val DELETE_ACCOUNT_WEB_URL = "https://solucionespetabyte.com/privacidad-tennisscoresp/#delete"
 private const val SUPPORT_EMAIL = "solucionespetabyte@gmail.com"
 
 @OptIn(ExperimentalMaterial3Api::class)
