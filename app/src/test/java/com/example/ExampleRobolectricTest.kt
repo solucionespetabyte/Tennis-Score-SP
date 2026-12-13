@@ -412,4 +412,46 @@ class ExampleRobolectricTest {
             db.close()
         }
     }
+
+    @Test
+    fun `json backup import defaults missing or unrecognized match result to INCOMPLETE`() {
+        val payload = TennisBackupManager.parseBackup(
+            rawJson = """
+                {
+                  "version": 1,
+                  "opponents": [
+                    {"id": "opp-1", "firstName": "Rafael", "lastName": "Nadal"}
+                  ],
+                  "matches": [
+                    {
+                      "id": "match-missing-result",
+                      "opponentId": "opp-1",
+                      "opponentName": "Rafael Nadal",
+                      "format": "SINGLES",
+                      "surface": "CLAY",
+                      "matchDateMillis": 1710000000000,
+                      "durationMinutes": 60,
+                      "sets": [{"setNumber": 1, "userGames": 6, "opponentGames": 4}]
+                    },
+                    {
+                      "id": "match-invalid-result",
+                      "opponentId": "opp-1",
+                      "opponentName": "Rafael Nadal",
+                      "format": "SINGLES",
+                      "surface": "CLAY",
+                      "matchDateMillis": 1710000000000,
+                      "durationMinutes": 60,
+                      "result": "GARBAGE_VALUE",
+                      "sets": [{"setNumber": 1, "userGames": 6, "opponentGames": 4}]
+                    }
+                  ]
+                }
+            """.trimIndent(),
+            targetUserId = "user-1",
+        )
+
+        assertEquals(2, payload.matches.size)
+        assertEquals(MatchResult.INCOMPLETE.name, payload.matches[0].result)
+        assertEquals(MatchResult.INCOMPLETE.name, payload.matches[1].result)
+    }
 }

@@ -75,6 +75,7 @@ import com.example.data.model.MatchResult
 import com.example.ui.theme.LocalTennisColors
 import java.text.DateFormat
 import java.util.Date
+import java.util.Locale
 
 @Composable
 fun TennisTopHeader(
@@ -349,19 +350,28 @@ fun SurfaceBadge(surface: CourtSurface) {
     }
 }
 
-fun formatMatchDate(millis: Long): String {
-    if (millis <= 0L) return ""
-    return DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(millis))
+@Composable
+fun rememberAppLocale(): Locale {
+    val config = LocalContext.current.resources.configuration
+    return remember(config) {
+        val locales = config.locales
+        if (!locales.isEmpty) locales[0] else Locale.getDefault()
+    }
 }
 
-fun formatMatchTime(millis: Long): String {
+fun formatMatchDate(millis: Long, locale: Locale = Locale.getDefault()): String {
     if (millis <= 0L) return ""
-    return DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(millis))
+    return DateFormat.getDateInstance(DateFormat.MEDIUM, locale).format(Date(millis))
 }
 
-fun formatMatchDateTime(millis: Long): String {
+fun formatMatchTime(millis: Long, locale: Locale = Locale.getDefault()): String {
     if (millis <= 0L) return ""
-    return DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(millis))
+    return DateFormat.getTimeInstance(DateFormat.SHORT, locale).format(Date(millis))
+}
+
+fun formatMatchDateTime(millis: Long, locale: Locale = Locale.getDefault()): String {
+    if (millis <= 0L) return ""
+    return DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT, locale).format(Date(millis))
 }
 
 fun ratingEmoji(rating: Long?): String = when (rating?.toInt()) {
@@ -381,6 +391,7 @@ fun MatchSummaryCard(
     modifier: Modifier = Modifier,
 ) {
     val tennisColors = LocalTennisColors.current
+    val appLocale = rememberAppLocale()
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
     val cardShape = rememberExpressiveShape(
@@ -430,7 +441,7 @@ fun MatchSummaryCard(
                     }
                     Text(
                         text = buildString {
-                            append(formatMatchDateTime(match.matchDateMillis))
+                            append(formatMatchDateTime(match.matchDateMillis, appLocale))
                             append(" · ")
                             append(stringResource(R.string.match_detail_duration_min, match.durationMinutes.toInt()))
                         },

@@ -156,6 +156,7 @@ object TennisAnalytics {
     fun computeAdvancedAnalytics(
         matches: List<MatchRecord>,
         opponents: List<Opponent>,
+        locale: Locale = Locale.getDefault(),
     ): AdvancedAnalytics {
         val active = matches.filter { !it.archived }.sortedByDescending { it.matchDateMillis }
         val summary = computeRecordSummary(active)
@@ -234,7 +235,8 @@ object TennisAnalytics {
         val yearBuckets = linkedMapOf<String, MutableList<MatchRecord>>()
         for (m in active) {
             cal.timeInMillis = m.matchDateMillis
-            val monthName = cal.getDisplayName(Calendar.MONTH, Calendar.SHORT, Locale.getDefault()) ?: ""
+            val monthName = (cal.getDisplayName(Calendar.MONTH, Calendar.SHORT, locale) ?: "")
+                .replaceFirstChar { ch -> if (ch.isLowerCase()) ch.titlecase(locale) else ch.toString() }
             val year = cal.get(Calendar.YEAR)
             val mKey = "$monthName $year"
             val yKey = year.toString()

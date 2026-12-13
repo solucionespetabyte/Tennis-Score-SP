@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -75,6 +76,9 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -104,6 +108,7 @@ import com.example.data.model.TennisAnalytics
 import com.example.data.model.formatFirstAndLastInitial
 import com.example.ui.components.ExpressiveButton
 import com.example.ui.components.ExpressiveChipButton
+import com.example.ui.components.ExpressiveConfirmDialog
 import com.example.ui.components.ExpressiveOutlinedButton
 import com.example.ui.components.ExpressiveTextButton
 import com.example.ui.components.RatingPickerRow
@@ -112,6 +117,7 @@ import com.example.ui.components.expressiveEffectSpring
 import com.example.ui.components.expressivePress
 import com.example.ui.components.formatMatchDate
 import com.example.ui.components.formatMatchTime
+import com.example.ui.components.rememberAppLocale
 import com.example.ui.components.rememberExpressiveShape
 import com.example.ui.theme.LocalTennisColors
 import java.text.Normalizer
@@ -121,6 +127,30 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 private enum class InlineTarget { OPPONENT_1, TEAMMATE, OPPONENT_2 }
+
+private val MatchSetsListSaver = listSaver<SnapshotStateList<MatchSetItem>, Long>(
+    save = { sets ->
+        sets.flatMap { listOf(it.setNumber, it.userGames, it.opponentGames) }
+    },
+    restore = { flat ->
+        mutableStateListOf<MatchSetItem>().apply {
+            flat.chunked(3).forEach { chunk ->
+                if (chunk.size == 3) {
+                    add(
+                        MatchSetItem(
+                            setNumber = chunk[0],
+                            userGames = chunk[1].coerceIn(0L, MAX_POINTS_PER_SET),
+                            opponentGames = chunk[2].coerceIn(0L, MAX_POINTS_PER_SET),
+                        )
+                    )
+                }
+            }
+            if (isEmpty()) {
+                add(MatchSetItem(setNumber = 1L, userGames = 0L, opponentGames = 0L))
+            }
+        }
+    },
+)
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -152,62 +182,74 @@ fun AddEditMatchScreen(
     ) -> Result<*>,
 ) {
     val tennisColors = LocalTennisColors.current
+    val appLocale = rememberAppLocale()
     val scope = rememberCoroutineScope()
+    val formKey = existingMatch?.id ?: "new_match"
 
-    var format by remember(existingMatch) { mutableStateOf(existingMatch?.formatEnum ?: MatchFormat.SINGLES) }
-    var selectedOpponentId by remember(existingMatch) { mutableStateOf(existingMatch?.opponentId ?: "") }
-    var selectedTeammateId by remember(existingMatch) { mutableStateOf(existingMatch?.teammateId ?: "") }
-    var selectedOpponent2Id by remember(existingMatch) { mutableStateOf(existingMatch?.opponent2Id ?: "") }
+    val initialFormat = existingMatch?.formatEnum ?: MatchFormat.SINGLES
+    val initialOpponentId = existingMatch?.opponentId ?: ""
+    val initialTeammateId = existingMatch?.teammateId ?: ""
+    val initialOpponent2Id = existingMatch?.opponent2Id ?: ""
+    val initialSets = remember(existingMatch) {
+        if (existingMatch != null && existingMatch.sets.isNotEmpty()) {
+            existingMatch.sets
+                .sortedBy { it.setNumber }
+                .take(MAX_SETS_PER_MATCH)
+                .mapIndexed { idx, s ->
+                    s.copy(
+                        setNumber = (idx + 1).toLong(),
+                        userGames = s.userGames.coerceIn(0L, MAX_POINTS_PER_SET),
+                        opponentGames = s.opponentGames.coerceIn(0L, MAX_POINTS_PER_SET),
+                    )
+                }
+        } else {
+            listOf(MatchSetItem(setNumber = 1L, userGames = 0L, opponentGames = 0L))
+        }
+    }
+    val initialIncomplete = existingMatch?.resultEnum == MatchResult.INCOMPLETE
+    val initialTieBreak = existingMatch?.decidedByTieBreak ?: false
+    val initialSurface = rememberSaveable(formKey) {
+        existingMatch?.surfaceEnum ?: defaultSurface
+    }
+    val initialMatchDateMillis = rememberSaveable(formKey) {
+        existingMatch?.matchDateMillis?.takeIf { it > 0L } ?: System.currentTimeMillis()
+    }
+    val initialDurationPreset = existingMatch?.durationMinutes?.let { dur ->
+        if (dur in listOf(30L, 60L, 90L, 120L)) dur else -1L
+    } ?: 30L
+    val initialCustomDuration = existingMatch?.durationMinutes?.let { dur ->
+        if (dur in listOf(30L, 60L, 90L, 120L)) "" else dur.toString()
+    } ?: ""
+    val initialLocation = existingMatch?.location ?: ""
+    val initialNotes = existingMatch?.notes ?: ""
+    val initialRating = existingMatch?.rating
 
-    val sets = remember(existingMatch) {
+    var format by rememberSaveable(formKey) { mutableStateOf(initialFormat) }
+    var selectedOpponentId by rememberSaveable(formKey) { mutableStateOf(initialOpponentId) }
+    var selectedTeammateId by rememberSaveable(formKey) { mutableStateOf(initialTeammateId) }
+    var selectedOpponent2Id by rememberSaveable(formKey) { mutableStateOf(initialOpponent2Id) }
+
+    val sets = rememberSaveable(formKey, saver = MatchSetsListSaver) {
         mutableStateListOf<MatchSetItem>().apply {
-            if (existingMatch != null && existingMatch.sets.isNotEmpty()) {
-                addAll(
-                    existingMatch.sets
-                        .sortedBy { it.setNumber }
-                        .take(MAX_SETS_PER_MATCH)
-                        .mapIndexed { idx, s ->
-                            s.copy(
-                                setNumber = (idx + 1).toLong(),
-                                userGames = s.userGames.coerceIn(0L, MAX_POINTS_PER_SET),
-                                opponentGames = s.opponentGames.coerceIn(0L, MAX_POINTS_PER_SET),
-                            )
-                        }
-                )
-            } else {
-                add(MatchSetItem(setNumber = 1L, userGames = 0L, opponentGames = 0L))
-            }
+            addAll(initialSets)
         }
     }
 
-    var markIncomplete by remember(existingMatch) {
-        mutableStateOf(existingMatch?.resultEnum == MatchResult.INCOMPLETE)
-    }
-    var decidedByTieBreak by remember(existingMatch) {
-        mutableStateOf(existingMatch?.decidedByTieBreak ?: false)
-    }
-    var surface by remember(existingMatch, defaultSurface) {
-        mutableStateOf(existingMatch?.surfaceEnum ?: defaultSurface)
-    }
-    var matchDateMillis by remember(existingMatch) {
-        mutableStateOf(existingMatch?.matchDateMillis?.takeIf { it > 0L } ?: System.currentTimeMillis())
-    }
-    var durationPreset by remember(existingMatch) {
-        val dur = existingMatch?.durationMinutes ?: 30L
-        mutableStateOf(if (dur in listOf(30L, 60L, 90L, 120L)) dur else -1L)
-    }
-    var customDurationText by remember(existingMatch) {
-        val dur = existingMatch?.durationMinutes ?: 30L
-        mutableStateOf(if (dur in listOf(30L, 60L, 90L, 120L)) "" else dur.toString())
-    }
-    var location by remember(existingMatch) { mutableStateOf(existingMatch?.location ?: "") }
-    var notes by remember(existingMatch) { mutableStateOf(existingMatch?.notes ?: "") }
-    var rating by remember(existingMatch) { mutableStateOf(existingMatch?.rating) }
+    var markIncomplete by rememberSaveable(formKey) { mutableStateOf(initialIncomplete) }
+    var decidedByTieBreak by rememberSaveable(formKey) { mutableStateOf(initialTieBreak) }
+    var surface by rememberSaveable(formKey) { mutableStateOf(initialSurface) }
+    var matchDateMillis by rememberSaveable(formKey) { mutableStateOf(initialMatchDateMillis) }
+    var durationPreset by rememberSaveable(formKey) { mutableStateOf(initialDurationPreset) }
+    var customDurationText by rememberSaveable(formKey) { mutableStateOf(initialCustomDuration) }
+    var location by rememberSaveable(formKey) { mutableStateOf(initialLocation) }
+    var notes by rememberSaveable(formKey) { mutableStateOf(initialNotes) }
+    var rating by rememberSaveable(formKey) { mutableStateOf(initialRating) }
 
-    var showDatePicker by remember { mutableStateOf(false) }
-    var showTimePicker by remember { mutableStateOf(false) }
-    var inlineDialogTarget by remember { mutableStateOf<InlineTarget?>(null) }
-    var inlineInitialName by remember { mutableStateOf("") }
+    var showDatePicker by rememberSaveable { mutableStateOf(false) }
+    var showTimePicker by rememberSaveable { mutableStateOf(false) }
+    var showDiscardConfirm by rememberSaveable { mutableStateOf(false) }
+    var inlineDialogTarget by rememberSaveable { mutableStateOf<InlineTarget?>(null) }
+    var inlineInitialName by rememberSaveable { mutableStateOf("") }
     var errorMsg by remember { mutableStateOf<String?>(null) }
     var isSaving by remember { mutableStateOf(false) }
 
@@ -218,6 +260,35 @@ fun AddEditMatchScreen(
     val setsList = sets.toList()
     val autoResult = TennisAnalytics.determineResult(setsList, markIncomplete)
     val canSelectTieBreak = TennisAnalytics.canDecideByTieBreak(setsList, markIncomplete)
+
+    val hasUnsavedChanges = !isSaving && (
+        format != initialFormat ||
+            selectedOpponentId != initialOpponentId ||
+            selectedTeammateId != initialTeammateId ||
+            selectedOpponent2Id != initialOpponent2Id ||
+            setsList != initialSets ||
+            markIncomplete != initialIncomplete ||
+            decidedByTieBreak != initialTieBreak ||
+            surface != initialSurface ||
+            matchDateMillis != initialMatchDateMillis ||
+            durationPreset != initialDurationPreset ||
+            customDurationText != initialCustomDuration ||
+            location != initialLocation ||
+            notes != initialNotes ||
+            rating != initialRating
+        )
+
+    val handleNavigateBack: () -> Unit = {
+        if (hasUnsavedChanges && !showDiscardConfirm) {
+            showDiscardConfirm = true
+        } else if (!isSaving) {
+            onBack()
+        }
+    }
+
+    BackHandler(enabled = hasUnsavedChanges && !isSaving) {
+        showDiscardConfirm = true
+    }
 
     LaunchedEffect(canSelectTieBreak) {
         if (!canSelectTieBreak && decidedByTieBreak) {
@@ -244,7 +315,7 @@ fun AddEditMatchScreen(
                     )
                 },
                 navigationIcon = {
-                    IconButton(onClick = onBack, modifier = Modifier.testTag("add_match_back")) {
+                    IconButton(onClick = handleNavigateBack, modifier = Modifier.testTag("add_match_back")) {
                         Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = stringResource(R.string.action_back))
                     }
                 },
@@ -746,7 +817,7 @@ fun AddEditMatchScreen(
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
                                     Text(
-                                        text = formatMatchDate(matchDateMillis),
+                                        text = formatMatchDate(matchDateMillis, appLocale),
                                         style = MaterialTheme.typography.bodyMedium,
                                         fontWeight = FontWeight.Bold,
                                         color = MaterialTheme.colorScheme.onSurface,
@@ -786,7 +857,7 @@ fun AddEditMatchScreen(
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
                                     Text(
-                                        text = formatMatchTime(matchDateMillis),
+                                        text = formatMatchTime(matchDateMillis, appLocale),
                                         style = MaterialTheme.typography.bodyMedium,
                                         fontWeight = FontWeight.Bold,
                                         color = MaterialTheme.colorScheme.onSurface,
@@ -1119,6 +1190,21 @@ fun AddEditMatchScreen(
             },
         )
     }
+
+    if (showDiscardConfirm) {
+        ExpressiveConfirmDialog(
+            title = stringResource(R.string.match_discard_title),
+            message = stringResource(R.string.match_discard_message),
+            confirmLabel = stringResource(R.string.match_discard_confirm),
+            dismissLabel = stringResource(R.string.match_discard_keep),
+            isDestructive = true,
+            onConfirm = {
+                showDiscardConfirm = false
+                onBack()
+            },
+            onDismiss = { showDiscardConfirm = false },
+        )
+    }
 }
 
 private fun normalizeSearchText(raw: String): String {
@@ -1145,8 +1231,8 @@ private fun PlayerSelectorRow(
     testTag: String,
 ) {
     val tennisColors = LocalTennisColors.current
-    var showPickerSheet by remember { mutableStateOf(false) }
-    var searchQuery by remember { mutableStateOf("") }
+    var showPickerSheet by rememberSaveable(testTag) { mutableStateOf(false) }
+    var searchQuery by rememberSaveable(testTag) { mutableStateOf("") }
 
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(

@@ -141,6 +141,10 @@
     <string name="match_validation_doubles">Please select your teammate and both opponents.</string>
     <string name="match_validation_doubles_duplicate">Each player in doubles can only be selected once.</string>
     <string name="match_validation_sets">Add at least one set with a score.</string>
+    <string name="match_discard_title">Discard unsaved match?</string>
+    <string name="match_discard_message">You have unsaved changes for this match. Do you want to discard them and leave?</string>
+    <string name="match_discard_confirm">Discard</string>
+    <string name="match_discard_keep">Keep editing</string>
 
     <!-- Matches History -->
     <string name="matches_title">Matches</string>

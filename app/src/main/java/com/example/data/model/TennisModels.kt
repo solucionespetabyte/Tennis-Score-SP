@@ -1,5 +1,7 @@
 package com.example.data.model
 
+import java.util.Locale
+
 enum class DominantHand {
     RIGHT,
     LEFT,
@@ -20,6 +22,9 @@ enum class AppLanguage(val tag: String?) {
         fun fromRaw(raw: String?): AppLanguage =
             entries.firstOrNull { it.name == raw } ?: SYSTEM
     }
+
+    fun toLocale(systemLocale: Locale = Locale.getDefault()): Locale =
+        tag?.let { Locale.forLanguageTag(it) } ?: systemLocale
 }
 
 enum class AppTheme {
@@ -63,7 +68,7 @@ enum class MatchResult {
 
     companion object {
         fun fromRaw(raw: String?): MatchResult =
-            entries.firstOrNull { it.name == raw } ?: WON
+            entries.firstOrNull { it.name.equals(raw?.trim(), ignoreCase = true) } ?: INCOMPLETE
     }
 }
 
@@ -146,7 +151,7 @@ data class MatchRecord(
     val matchDateMillis: Long = 0L,
     val durationMinutes: Long = 60L,
     val location: String? = null,
-    val result: String = MatchResult.WON.name,
+    val result: String = MatchResult.INCOMPLETE.name,
     val decidedByTieBreak: Boolean = false,
     val sets: List<MatchSetItem> = emptyList(),
     val notes: String? = null,

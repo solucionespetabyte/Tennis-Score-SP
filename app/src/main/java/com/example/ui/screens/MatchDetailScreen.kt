@@ -63,6 +63,7 @@ import com.example.ui.components.SurfaceBadge
 import com.example.ui.components.TieBreakBadge
 import com.example.ui.components.formatMatchDateTime
 import com.example.ui.components.ratingEmoji
+import com.example.ui.components.rememberAppLocale
 import com.example.ui.theme.LocalTennisColors
 import kotlinx.coroutines.launch
 
@@ -77,6 +78,7 @@ fun MatchDetailScreen(
     onStatusMessage: (String) -> Unit = {},
 ) {
     val tennisColors = LocalTennisColors.current
+    val appLocale = rememberAppLocale()
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val shareError = stringResource(R.string.match_share_error)
@@ -105,7 +107,7 @@ fun MatchDetailScreen(
                                     appendLine("TennisScoreSP · ${match.resultEnum.name}$tbText")
                                     appendLine(titleLine)
                                     appendLine("Score: ${match.scoreSummary}")
-                                    appendLine("Surface: ${match.surfaceEnum.name} · ${match.durationMinutes} min · ${formatMatchDateTime(match.matchDateMillis)}")
+                                    appendLine("Surface: ${match.surfaceEnum.name} · ${match.durationMinutes} min · ${formatMatchDateTime(match.matchDateMillis, appLocale)}")
                                     if (!match.location.isNullOrBlank()) appendLine("Location: ${match.location}")
                                 }
                                 val sendIntent = Intent(Intent.ACTION_SEND).apply {
@@ -210,7 +212,7 @@ fun MatchDetailScreen(
                             ) {
                                 Icon(Icons.Rounded.CalendarToday, contentDescription = null, modifier = Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                                 Text(
-                                    text = formatMatchDateTime(match.matchDateMillis),
+                                    text = formatMatchDateTime(match.matchDateMillis, appLocale),
                                     style = MaterialTheme.typography.bodyMedium,
                                     fontWeight = FontWeight.SemiBold,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,

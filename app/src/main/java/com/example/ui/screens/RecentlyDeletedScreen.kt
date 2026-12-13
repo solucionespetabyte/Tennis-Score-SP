@@ -53,6 +53,7 @@ import com.example.ui.components.ExpressiveTextButton
 import com.example.ui.components.ResultBadge
 import com.example.ui.components.TieBreakBadge
 import com.example.ui.components.formatMatchDateTime
+import com.example.ui.components.rememberAppLocale
 import com.example.ui.theme.LocalTennisColors
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -68,6 +69,7 @@ fun RecentlyDeletedScreen(
     onDeleteOpponentForever: (String) -> Unit,
 ) {
     val tennisColors = LocalTennisColors.current
+    val appLocale = rememberAppLocale()
     var pendingPurgeMatch by remember { mutableStateOf<MatchRecord?>(null) }
     var pendingPurgeOpponent by remember { mutableStateOf<Opponent?>(null) }
 
@@ -177,7 +179,7 @@ fun RecentlyDeletedScreen(
                                             fontWeight = FontWeight.Bold,
                                         )
                                         Text(
-                                            text = "${formatMatchDateTime(match.matchDateMillis)} · ${match.scoreSummary}",
+                                            text = "${formatMatchDateTime(match.matchDateMillis, appLocale)} · ${match.scoreSummary}",
                                             style = MaterialTheme.typography.bodySmall,
                                             fontWeight = FontWeight.SemiBold,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant,

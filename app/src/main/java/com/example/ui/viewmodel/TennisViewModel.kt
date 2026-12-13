@@ -1,5 +1,6 @@
 package com.example.ui.viewmodel
 
+import android.content.res.Resources
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -20,6 +21,7 @@ import com.example.data.model.TennisAnalytics
 import com.example.data.model.UserProfile
 import com.example.data.preferences.AppPreferencesStore
 import com.google.firebase.auth.FirebaseUser
+import java.util.Locale
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -104,10 +106,17 @@ class TennisViewModel(
     val analyticsState: StateFlow<AdvancedAnalytics> = combine(
         matchesState,
         opponentsState,
-    ) { mState, oState ->
+        prefsStore.preferences,
+    ) { mState, oState, prefs ->
         val matches = (mState as? UiState.Success)?.data ?: emptyList()
         val opponents = (oState as? UiState.Success)?.data ?: emptyList()
-        TennisAnalytics.computeAdvancedAnalytics(matches, opponents)
+        val systemLocales = Resources.getSystem().configuration.locales
+        val systemLocale = if (!systemLocales.isEmpty) systemLocales[0] else Locale.getDefault()
+        TennisAnalytics.computeAdvancedAnalytics(
+            matches = matches,
+            opponents = opponents,
+            locale = prefs.language.toLocale(systemLocale),
+        )
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS),

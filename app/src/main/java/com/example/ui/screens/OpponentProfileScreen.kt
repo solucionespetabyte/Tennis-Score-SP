@@ -51,6 +51,7 @@ import com.example.ui.components.ExpressiveConfirmDialog
 import com.example.ui.components.ExpressiveTextButton
 import com.example.ui.components.MatchSummaryCard
 import com.example.ui.components.formatMatchDate
+import com.example.ui.components.rememberAppLocale
 import com.example.ui.theme.LocalTennisColors
 import kotlinx.coroutines.launch
 
@@ -66,6 +67,7 @@ fun OpponentProfileScreen(
     onDelete: suspend () -> Result<Unit>,
 ) {
     val tennisColors = LocalTennisColors.current
+    val appLocale = rememberAppLocale()
     val scope = rememberCoroutineScope()
     var showDeleteConfirm by remember { mutableStateOf(false) }
 
@@ -210,7 +212,7 @@ fun OpponentProfileScreen(
                             ) {
                                 MetricCell(
                                     stringResource(R.string.opponent_last_match),
-                                    h2h.lastMatchMillis?.let { formatMatchDate(it) } ?: "-",
+                                    h2h.lastMatchMillis?.let { formatMatchDate(it, appLocale) } ?: "-",
                                 )
                                 MetricCell(
                                     stringResource(R.string.opponent_current_streak),

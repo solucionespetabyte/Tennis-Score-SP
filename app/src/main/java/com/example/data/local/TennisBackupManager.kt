@@ -258,7 +258,7 @@ object TennisBackupManager {
                 val parsedSets = rawSets.mapIndexed { idx, s -> s.copy(setNumber = (idx + 1).toLong()) }
 
                 val surface = CourtSurface.fromRaw(obj.optString("surface", CourtSurface.HARD.name)).name
-                val result = MatchResult.fromRaw(obj.optString("result", MatchResult.WON.name)).name
+                val result = MatchResult.fromRaw(obj.optNullableString("result")).name
                 val rawDateMillis = obj.optLong("matchDateMillis", now)
                 val safeDateMillis = if (rawDateMillis > 0L) rawDateMillis else now
 

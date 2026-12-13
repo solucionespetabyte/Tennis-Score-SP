@@ -19,6 +19,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.auth.AuthScreen
@@ -68,19 +69,14 @@ fun TennisScoreSPApp() {
         onDispose { Firebase.auth.removeAuthStateListener(listener) }
     }
 
-    val providedValues = remember(
-        localizedContext,
-        activityResultRegistryOwner,
-        backPressedDispatcherOwner,
+    CompositionLocalProvider(
+        LocalContext provides localizedContext,
+        LocalConfiguration provides localizedContext.resources.configuration,
+        *listOfNotNull(
+            activityResultRegistryOwner?.let { LocalActivityResultRegistryOwner provides it },
+            backPressedDispatcherOwner?.let { LocalOnBackPressedDispatcherOwner provides it },
+        ).toTypedArray(),
     ) {
-        buildList {
-            add(LocalContext provides localizedContext)
-            activityResultRegistryOwner?.let { add(LocalActivityResultRegistryOwner provides it) }
-            backPressedDispatcherOwner?.let { add(LocalOnBackPressedDispatcherOwner provides it) }
-        }.toTypedArray()
-    }
-
-    CompositionLocalProvider(*providedValues) {
         TennisScoreSPTheme(darkTheme = darkTheme) {
             val user = currentUser
             if (user == null) {
