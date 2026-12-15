@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -50,6 +51,8 @@ import com.example.data.model.Opponent
 import com.example.ui.components.ExpressiveButton
 import com.example.ui.components.ExpressiveConfirmDialog
 import com.example.ui.components.ExpressiveTextButton
+import com.example.ui.components.MatchupLinesBlock
+import com.example.ui.components.NationalityFlagBadge
 import com.example.ui.components.ResultBadge
 import com.example.ui.components.TieBreakBadge
 import com.example.ui.components.formatMatchDateTime
@@ -62,6 +65,8 @@ fun RecentlyDeletedScreen(
     deletedMatches: List<MatchRecord>,
     deletedOpponents: List<Opponent>,
     userDisplayName: String,
+    userNationality: String? = null,
+    playerNationalities: Map<String, String?> = emptyMap(),
     onBack: () -> Unit,
     onRestoreMatch: (String) -> Unit,
     onDeleteMatchForever: (String) -> Unit,
@@ -142,8 +147,9 @@ fun RecentlyDeletedScreen(
         ) {
             LazyColumn(
                 modifier = Modifier
-                    .fillMaxSize()
-                    .widthIn(max = 640.dp)
+                    .widthIn(max = 580.dp)
+                    .fillMaxWidth()
+                    .fillMaxHeight()
                     .navigationBarsPadding(),
                 contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -170,13 +176,17 @@ fun RecentlyDeletedScreen(
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
                                     horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically,
+                                    verticalAlignment = Alignment.Top,
                                 ) {
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Text(
-                                            text = match.displayTitle(userDisplayName),
-                                            style = MaterialTheme.typography.titleMedium,
-                                            fontWeight = FontWeight.Bold,
+                                    Column(
+                                        modifier = Modifier.weight(1f),
+                                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                                    ) {
+                                        MatchupLinesBlock(
+                                            match = match,
+                                            userDisplayName = userDisplayName,
+                                            userNationality = userNationality,
+                                            playerNationalities = playerNationalities,
                                         )
                                         Text(
                                             text = "${formatMatchDateTime(match.matchDateMillis, appLocale)} · ${match.scoreSummary}",
@@ -241,12 +251,24 @@ fun RecentlyDeletedScreen(
                                 modifier = Modifier.padding(16.dp),
                                 verticalArrangement = Arrangement.spacedBy(10.dp),
                             ) {
-                                Column {
-                                    Text(
-                                        text = opp.fullName,
-                                        style = MaterialTheme.typography.titleMedium,
-                                        fontWeight = FontWeight.Bold,
-                                    )
+                                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(7.dp),
+                                    ) {
+                                        if (!opp.nationality.isNullOrBlank()) {
+                                            NationalityFlagBadge(
+                                                countryCode = opp.nationality,
+                                                compact = true,
+                                                decorative = true,
+                                            )
+                                        }
+                                        Text(
+                                            text = opp.fullName,
+                                            style = MaterialTheme.typography.titleMedium,
+                                            fontWeight = FontWeight.Bold,
+                                        )
+                                    }
                                     if (!opp.club.isNullOrBlank()) {
                                         Text(
                                             text = opp.club,

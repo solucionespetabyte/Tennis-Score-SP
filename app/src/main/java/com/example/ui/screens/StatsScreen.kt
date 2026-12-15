@@ -64,8 +64,9 @@ fun StatsScreen(
     ) {
         LazyColumn(
             modifier = Modifier
-                .fillMaxSize()
-                .widthIn(max = 680.dp)
+                .widthIn(max = 600.dp)
+                .fillMaxWidth()
+                .fillMaxHeight()
                 .statusBarsPadding(),
             contentPadding = PaddingValues(horizontal = 20.dp, vertical = 14.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),

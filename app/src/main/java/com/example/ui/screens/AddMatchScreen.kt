@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -116,6 +117,7 @@ import com.example.ui.components.ExpressiveChipButton
 import com.example.ui.components.ExpressiveConfirmDialog
 import com.example.ui.components.ExpressiveOutlinedButton
 import com.example.ui.components.ExpressiveTextButton
+import com.example.ui.components.NationalityFlagBadge
 import com.example.ui.components.RatingPickerRow
 import com.example.ui.components.ResultBadge
 import com.example.ui.components.expressiveEffectSpring
@@ -165,7 +167,13 @@ fun AddEditMatchScreen(
     opponents: List<Opponent>,
     userDisplayName: String,
     onBack: () -> Unit,
-    onCreateOpponentInline: suspend (firstName: String, lastName: String, club: String?) -> Result<String>,
+    onCreateOpponentInline: suspend (
+        firstName: String,
+        lastName: String,
+        club: String?,
+        nationality: String?,
+        notes: String?,
+    ) -> Result<String>,
     onSaveMatch: suspend (
         opponentId: String,
         opponentName: String,
@@ -336,8 +344,9 @@ fun AddEditMatchScreen(
         ) {
             Column(
                 modifier = Modifier
-                    .fillMaxSize()
-                    .widthIn(max = 640.dp)
+                    .widthIn(max = 580.dp)
+                    .fillMaxWidth()
+                    .fillMaxHeight()
                     .verticalScroll(rememberScrollState())
                     .navigationBarsPadding()
                     .padding(horizontal = 20.dp, vertical = 12.dp),
@@ -1158,7 +1167,9 @@ fun AddEditMatchScreen(
             },
             text = {
                 Box(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .verticalScroll(rememberScrollState()),
                     contentAlignment = Alignment.Center,
                 ) {
                     TimePicker(state = timePickerState)
@@ -1315,19 +1326,31 @@ private fun PlayerSelectorRow(
                 } else {
                     stringResource(R.string.match_select_player)
                 }
-                Text(
-                    text = selectedPlayer?.fullName ?: fallbackName ?: placeholder,
-                    style = MaterialTheme.typography.bodyLarge,
-                    fontWeight = if (hasSelection) FontWeight.Bold else FontWeight.Medium,
-                    color = if (hasSelection) {
-                        MaterialTheme.colorScheme.onSurface
-                    } else {
-                        tennisColors.textMuted
-                    },
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
+                Row(
                     modifier = Modifier.weight(1f),
-                )
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    if (!selectedPlayer?.nationality.isNullOrBlank()) {
+                        NationalityFlagBadge(
+                            countryCode = selectedPlayer?.nationality,
+                            compact = true,
+                            decorative = true,
+                        )
+                    }
+                    Text(
+                        text = selectedPlayer?.fullName ?: fallbackName ?: placeholder,
+                        style = MaterialTheme.typography.bodyLarge,
+                        fontWeight = if (hasSelection) FontWeight.Bold else FontWeight.Medium,
+                        color = if (hasSelection) {
+                            MaterialTheme.colorScheme.onSurface
+                        } else {
+                            tennisColors.textMuted
+                        },
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -1613,14 +1636,26 @@ private fun PlayerSelectorRow(
                                         modifier = Modifier.weight(1f),
                                         verticalArrangement = Arrangement.spacedBy(2.dp),
                                     ) {
-                                        Text(
-                                            text = player.fullName,
-                                            style = MaterialTheme.typography.bodyLarge,
-                                            fontWeight = FontWeight.SemiBold,
-                                            color = MaterialTheme.colorScheme.onSurface,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis,
-                                        )
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                        ) {
+                                            if (!player.nationality.isNullOrBlank()) {
+                                                NationalityFlagBadge(
+                                                    countryCode = player.nationality,
+                                                    compact = true,
+                                                    decorative = true,
+                                                )
+                                            }
+                                            Text(
+                                                text = player.fullName,
+                                                style = MaterialTheme.typography.bodyLarge,
+                                                fontWeight = FontWeight.SemiBold,
+                                                color = MaterialTheme.colorScheme.onSurface,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                            )
+                                        }
                                         val subtitle = player.club?.takeIf { it.isNotBlank() }
                                         if (!subtitle.isNullOrEmpty()) {
                                             Text(

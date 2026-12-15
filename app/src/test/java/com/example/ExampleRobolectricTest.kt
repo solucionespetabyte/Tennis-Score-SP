@@ -27,7 +27,10 @@ import com.example.data.model.MatchFormat
 import com.example.data.model.MatchRecord
 import com.example.data.model.MatchResult
 import com.example.data.model.MatchSetItem
+import com.example.data.model.countryCodeToFlagEmoji
+import com.example.data.model.countryDisplayName
 import com.example.data.model.formatFirstAndLastInitial
+import com.example.data.model.normalizeCountryCode
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -779,5 +782,174 @@ class ExampleRobolectricTest {
             R.string.error_save_match,
             resolveTennisErrorResId(IllegalStateException("Unexpected internal state"), R.string.error_save_match),
         )
+    }
+
+    @Test
+    fun `migration 5 to 6 adds nationality column to opponents and user_profiles and preserves rows`() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val callback = object : SupportSQLiteOpenHelper.Callback(5) {
+            override fun onCreate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS user_profiles (
+                        userId TEXT NOT NULL PRIMARY KEY,
+                        name TEXT NOT NULL,
+                        email TEXT,
+                        avatarUrl TEXT,
+                        age INTEGER,
+                        dominantHand TEXT NOT NULL,
+                        language TEXT NOT NULL,
+                        theme TEXT NOT NULL,
+                        createdAtMillis INTEGER NOT NULL,
+                        updatedAtMillis INTEGER NOT NULL
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS opponents (
+                        id TEXT NOT NULL PRIMARY KEY,
+                        userId TEXT NOT NULL,
+                        firstName TEXT NOT NULL,
+                        lastName TEXT NOT NULL,
+                        club TEXT,
+                        notes TEXT,
+                        deletedAtMillis INTEGER,
+                        createdAtMillis INTEGER NOT NULL,
+                        updatedAtMillis INTEGER NOT NULL
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    """
+                    INSERT INTO user_profiles (userId, name, email, avatarUrl, age, dominantHand, language, theme, createdAtMillis, updatedAtMillis)
+                    VALUES ('u-1', 'Ana', 'ana@example.com', NULL, 27, 'RIGHT', 'ES', 'LIGHT', 1000, 1000)
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    """
+                    INSERT INTO opponents (id, userId, firstName, lastName, club, notes, deletedAtMillis, createdAtMillis, updatedAtMillis)
+                    VALUES ('opp-1', 'u-1', 'Paula', 'Badosa', 'Barcelona Club', NULL, NULL, 1000, 1000)
+                    """.trimIndent()
+                )
+            }
+
+            override fun onUpgrade(db: SupportSQLiteDatabase, oldVersion: Int, newVersion: Int) = Unit
+        }
+        val config = SupportSQLiteOpenHelper.Configuration.builder(context)
+            .name(null)
+            .callback(callback)
+            .build()
+        val helper = FrameworkSQLiteOpenHelperFactory().create(config)
+        val db = helper.writableDatabase
+        try {
+            TennisDatabase.MIGRATION_5_6.migrate(db)
+
+            val profileColumns = mutableSetOf<String>()
+            db.query("PRAGMA table_info(user_profiles)").use { cursor ->
+                val nameIdx = cursor.getColumnIndexOrThrow("name")
+                while (cursor.moveToNext()) {
+                    profileColumns.add(cursor.getString(nameIdx))
+                }
+            }
+            assertTrue("nationality column should exist on user_profiles", "nationality" in profileColumns)
+
+            val opponentColumns = mutableSetOf<String>()
+            db.query("PRAGMA table_info(opponents)").use { cursor ->
+                val nameIdx = cursor.getColumnIndexOrThrow("name")
+                while (cursor.moveToNext()) {
+                    opponentColumns.add(cursor.getString(nameIdx))
+                }
+            }
+            assertTrue("nationality column should exist on opponents", "nationality" in opponentColumns)
+
+            db.query("SELECT name, nationality FROM user_profiles WHERE userId = 'u-1'").use { cursor ->
+                assertTrue(cursor.moveToFirst())
+                assertEquals("Ana", cursor.getString(0))
+                assertTrue(cursor.isNull(1))
+            }
+            db.query("SELECT firstName, nationality FROM opponents WHERE id = 'opp-1'").use { cursor ->
+                assertTrue(cursor.moveToFirst())
+                assertEquals("Paula", cursor.getString(0))
+                assertTrue(cursor.isNull(1))
+            }
+        } finally {
+            db.close()
+            helper.close()
+        }
+    }
+
+    @Test
+    fun `country catalog normalizes valid codes converts flags and rejects invalid codes`() {
+        assertEquals("ES", normalizeCountryCode(" es "))
+        assertEquals("AR", normalizeCountryCode("ar"))
+        assertEquals(null, normalizeCountryCode(""))
+        assertEquals(null, normalizeCountryCode("   "))
+        assertEquals(null, normalizeCountryCode("XX"))
+        assertEquals(null, normalizeCountryCode("123"))
+
+        assertEquals("🇪🇸", countryCodeToFlagEmoji("es"))
+        assertEquals("🇦🇷", countryCodeToFlagEmoji("AR"))
+        assertEquals(null, countryCodeToFlagEmoji("XX"))
+
+        val spanishLabel = countryDisplayName("ES", java.util.Locale("es"))
+        assertTrue(!spanishLabel.isNullOrBlank())
+        assertEquals(null, countryDisplayName("ZZ", java.util.Locale.ENGLISH))
+    }
+
+    @Test
+    fun `json backup preserves valid nationality and drops invalid nationality`() {
+        val profile = UserProfileEntity(
+            userId = "u1",
+            name = "Carlos",
+            email = "carlos@example.com",
+            avatarUrl = null,
+            nationality = "es",
+            age = 22L,
+            dominantHand = DominantHand.RIGHT.name,
+            language = AppLanguage.ES.name,
+            theme = AppTheme.LIGHT.name,
+            createdAtMillis = 100L,
+            updatedAtMillis = 200L,
+        )
+        val opponents = listOf(
+            OpponentEntity(
+                id = "opp-1",
+                userId = "u1",
+                firstName = "Jannik",
+                lastName = "Sinner",
+                club = null,
+                nationality = "IT",
+                notes = null,
+                deletedAtMillis = null,
+                createdAtMillis = 100L,
+                updatedAtMillis = 200L,
+            ),
+            OpponentEntity(
+                id = "opp-2",
+                userId = "u1",
+                firstName = "Unknown",
+                lastName = "Player",
+                club = null,
+                nationality = "INVALID",
+                notes = null,
+                deletedAtMillis = null,
+                createdAtMillis = 100L,
+                updatedAtMillis = 200L,
+            ),
+        )
+
+        val json = TennisBackupManager.serializeBackup(
+            userProfile = profile,
+            defaultSurface = CourtSurface.CLAY,
+            opponents = opponents,
+            matches = emptyList(),
+            exportedAtMillis = 5000L,
+        )
+        val restored = TennisBackupManager.parseBackup(json, targetUserId = "u2")
+
+        assertEquals("ES", restored.userPreferences?.nationality)
+        assertEquals("IT", restored.opponents[0].nationality)
+        assertEquals(null, restored.opponents[1].nationality)
     }
 }

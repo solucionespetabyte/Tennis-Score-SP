@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -52,12 +53,14 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.example.R
 import com.example.data.model.MatchFormat
 import com.example.data.model.MatchRecord
 import com.example.ui.components.ExpressiveButton
 import com.example.ui.components.ExpressiveConfirmDialog
 import com.example.ui.components.ExpressiveOutlinedButton
+import com.example.ui.components.MatchupLinesBlock
 import com.example.ui.components.ResultBadge
 import com.example.ui.components.SurfaceBadge
 import com.example.ui.components.TieBreakBadge
@@ -72,6 +75,8 @@ import kotlinx.coroutines.launch
 fun MatchDetailScreen(
     match: MatchRecord?,
     userDisplayName: String,
+    userNationality: String? = null,
+    playerNationalities: Map<String, String?> = emptyMap(),
     onBack: () -> Unit,
     onEdit: () -> Unit,
     onDelete: suspend () -> Result<Unit>,
@@ -147,8 +152,9 @@ fun MatchDetailScreen(
         ) {
             LazyColumn(
                 modifier = Modifier
-                    .fillMaxSize()
-                    .widthIn(max = 680.dp)
+                    .widthIn(max = 600.dp)
+                    .fillMaxWidth()
+                    .fillMaxHeight()
                     .navigationBarsPadding(),
                 contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
@@ -189,20 +195,15 @@ fun MatchDetailScreen(
                                 }
                             }
 
-                            Text(
-                                text = match.displayTitle(userDisplayName),
-                                style = MaterialTheme.typography.headlineMedium,
-                                fontWeight = FontWeight.Bold,
+                            MatchupLinesBlock(
+                                match = match,
+                                userDisplayName = userDisplayName,
+                                userNationality = userNationality,
+                                playerNationalities = playerNationalities,
+                                useFullNames = true,
+                                line1Style = MaterialTheme.typography.titleMedium.copy(fontSize = 15.sp),
+                                line2Style = MaterialTheme.typography.headlineSmall.copy(fontSize = 21.sp, lineHeight = 26.sp),
                             )
-
-                            if (match.formatEnum == MatchFormat.DOUBLES) {
-                                Text(
-                                    text = match.doublesDetailSubtitle(userDisplayName),
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
 
                             HorizontalDivider(color = tennisColors.cardBorder)
 

@@ -156,12 +156,14 @@ class TennisViewModel(
         firstName: String,
         lastName: String,
         club: String?,
+        nationality: String? = null,
         notes: String?,
     ): Result<String> {
         val result = repository.createOpponent(
             firstName = firstName,
             lastName = lastName,
             club = club,
+            nationality = nationality,
             notes = notes,
         )
         result.onFailure {
@@ -175,6 +177,7 @@ class TennisViewModel(
         firstName: String,
         lastName: String,
         club: String?,
+        nationality: String? = null,
         notes: String?,
     ): Result<Unit> {
         val result = repository.updateOpponent(
@@ -182,6 +185,7 @@ class TennisViewModel(
             firstName = firstName,
             lastName = lastName,
             club = club,
+            nationality = nationality,
             notes = notes,
         )
         result.onFailure {
@@ -386,6 +390,7 @@ class TennisViewModel(
         name: String,
         age: Long?,
         dominantHand: DominantHand,
+        nationality: String? = null,
         language: AppLanguage,
         theme: AppTheme,
         defaultSurface: CourtSurface,
@@ -397,6 +402,7 @@ class TennisViewModel(
             name = name,
             age = age,
             dominantHand = dominantHand,
+            nationality = nationality,
             language = language,
             theme = theme,
         )
@@ -414,6 +420,7 @@ class TennisViewModel(
                 name = profile.name.ifBlank { "Tennis Player" },
                 age = profile.age,
                 dominantHand = profile.handEnum,
+                nationality = profile.nationality,
                 language = language,
                 theme = profile.themeEnum,
             )

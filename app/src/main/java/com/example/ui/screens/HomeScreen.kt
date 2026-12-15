@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -53,11 +54,13 @@ import java.util.Calendar
 @Composable
 fun HomeScreen(
     userName: String,
+    userNationality: String? = null,
     avatarUrl: String?,
     isOnline: Boolean,
     summary: RecordSummary,
     matchesState: UiState<List<MatchRecord>>,
     opponentsState: UiState<List<Opponent>>,
+    playerNationalities: Map<String, String?> = emptyMap(),
     onAvatarClick: () -> Unit,
     onAddMatchClick: () -> Unit,
     onMatchClick: (String) -> Unit,
@@ -92,8 +95,9 @@ fun HomeScreen(
     ) {
         LazyColumn(
             modifier = Modifier
-                .fillMaxSize()
-                .widthIn(max = 680.dp),
+                .widthIn(max = 600.dp)
+                .fillMaxWidth()
+                .fillMaxHeight(),
             contentPadding = PaddingValues(bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(18.dp),
         ) {
@@ -242,6 +246,8 @@ fun HomeScreen(
                             MatchSummaryCard(
                                 match = match,
                                 userDisplayName = userName,
+                                userNationality = userNationality,
+                                playerNationalities = playerNationalities,
                                 onClick = { onMatchClick(match.id) },
                                 modifier = Modifier.padding(horizontal = 20.dp),
                             )

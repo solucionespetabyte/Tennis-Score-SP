@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -98,6 +99,7 @@ import com.example.ui.components.ExpressiveButton
 import com.example.ui.components.ExpressiveConfirmDialog
 import com.example.ui.components.ExpressiveOutlinedButton
 import com.example.ui.components.ExpressiveTextButton
+import com.example.ui.components.NationalityDropdownField
 import com.example.ui.components.expressiveEffectSpring
 import com.example.ui.components.expressivePress
 import com.example.ui.components.rememberExpressiveShape
@@ -132,6 +134,7 @@ fun ProfileSettingsScreen(
         name: String,
         age: Long?,
         hand: DominantHand,
+        nationality: String?,
         language: AppLanguage,
         theme: AppTheme,
         defaultSurface: CourtSurface,
@@ -155,6 +158,7 @@ fun ProfileSettingsScreen(
     var name by remember(profile) { mutableStateOf(profile?.name?.ifBlank { fallbackName } ?: fallbackName) }
     var age by remember(profile) { mutableStateOf(profile?.age) }
     var hand by remember(profile) { mutableStateOf(profile?.handEnum ?: DominantHand.RIGHT) }
+    var nationality by remember(profile) { mutableStateOf(profile?.nationality) }
     var language by remember(currentLanguage) { mutableStateOf(currentLanguage) }
     var theme by remember(currentTheme) { mutableStateOf(currentTheme) }
     var defaultSurface by remember(currentDefaultSurface) { mutableStateOf(currentDefaultSurface) }
@@ -273,8 +277,9 @@ fun ProfileSettingsScreen(
         ) {
             Column(
                 modifier = Modifier
-                    .fillMaxSize()
-                    .widthIn(max = 640.dp)
+                    .widthIn(max = 580.dp)
+                    .fillMaxWidth()
+                    .fillMaxHeight()
                     .verticalScroll(rememberScrollState())
                     .navigationBarsPadding()
                     .padding(horizontal = 20.dp, vertical = 12.dp),
@@ -442,6 +447,13 @@ fun ProfileSettingsScreen(
                                 tint = tennisColors.textMuted,
                             )
                         }
+
+                        NationalityDropdownField(
+                            selectedCode = nationality,
+                            onSelect = { nationality = it },
+                            label = stringResource(R.string.profile_nationality),
+                            testTag = "profile_nationality_dropdown",
+                        )
 
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text(
@@ -700,7 +712,7 @@ fun ProfileSettingsScreen(
                             isSaving = true
                             scope.launch {
                                 val cleanName = name.trim().ifBlank { fallbackName }
-                                onSave(cleanName, age, hand, language, theme, defaultSurface)
+                                onSave(cleanName, age, hand, nationality, language, theme, defaultSurface)
                                 isSaving = false
                             }
                         },
@@ -917,7 +929,12 @@ fun ProfileSettingsScreen(
             onDismissRequest = { showTermsDialog = false },
             shape = RoundedCornerShape(28.dp),
             title = { Text(stringResource(R.string.profile_terms_of_use), fontWeight = FontWeight.Bold) },
-            text = { Text(stringResource(R.string.profile_terms_body)) },
+            text = {
+                Text(
+                    text = stringResource(R.string.profile_terms_body),
+                    modifier = Modifier.verticalScroll(rememberScrollState()),
+                )
+            },
             confirmButton = {
                 ExpressiveTextButton(
                     onClick = { showTermsDialog = false },

@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -80,6 +81,8 @@ private enum class PendingMatchAction { ARCHIVE, UNARCHIVE, DELETE }
 fun MatchesScreen(
     matchesState: UiState<List<MatchRecord>>,
     userDisplayName: String,
+    userNationality: String? = null,
+    playerNationalities: Map<String, String?> = emptyMap(),
     onMatchClick: (String) -> Unit,
     onSetArchived: (String, Boolean) -> Unit,
     onDeleteMatch: suspend (String) -> Result<Unit>,
@@ -134,8 +137,9 @@ fun MatchesScreen(
     ) {
         Column(
             modifier = Modifier
-                .fillMaxSize()
-                .widthIn(max = 680.dp)
+                .widthIn(max = 600.dp)
+                .fillMaxWidth()
+                .fillMaxHeight()
                 .statusBarsPadding(),
         ) {
             Row(
@@ -394,6 +398,8 @@ fun MatchesScreen(
                                     MatchSummaryCard(
                                         match = match,
                                         userDisplayName = userDisplayName,
+                                        userNationality = userNationality,
+                                        playerNationalities = playerNationalities,
                                         onClick = { onMatchClick(match.id) },
                                     )
                                     Row(

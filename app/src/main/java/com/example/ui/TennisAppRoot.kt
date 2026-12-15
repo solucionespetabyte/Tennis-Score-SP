@@ -8,8 +8,12 @@ import androidx.appcompat.app.AppCompatDelegate
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.BarChart
@@ -158,6 +162,10 @@ fun TennisAppAuthenticatedRoot(
     val profile = (userProfileState as? UiState.Success)?.data
     val opponents = (opponentsState as? UiState.Success)?.data ?: emptyList()
     val matches = (matchesState as? UiState.Success)?.data ?: emptyList()
+    val userNationality = profile?.nationality
+    val playerNationalities = remember(opponents, deletedOpponents) {
+        (deletedOpponents + opponents).associate { it.id to it.nationality }
+    }
 
     val displayName = profile?.name?.takeIf { it.isNotBlank() }
         ?: firebaseUser.displayName?.takeIf { it.isNotBlank() }
@@ -308,16 +316,21 @@ fun TennisAppAuthenticatedRoot(
                 NavHost(
                     navController = navController,
                     startDestination = BottomTab.HOME.route,
-                    modifier = Modifier.fillMaxSize().padding(innerPadding),
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(innerPadding)
+                        .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)),
                 ) {
                     composable(BottomTab.HOME.route) {
                         HomeScreen(
                             userName = displayName,
+                            userNationality = userNationality,
                             avatarUrl = avatarUrl,
                             isOnline = isOnline,
                             summary = analytics.summary,
                             matchesState = matchesState,
                             opponentsState = opponentsState,
+                            playerNationalities = playerNationalities,
                             onAvatarClick = { navController.navigate(ROUTE_PROFILE_SETTINGS) },
                             onAddMatchClick = { navController.navigate("match_form") },
                             onMatchClick = { matchId -> navController.navigate("match_detail/$matchId") },
@@ -340,6 +353,8 @@ fun TennisAppAuthenticatedRoot(
                         MatchesScreen(
                             matchesState = matchesState,
                             userDisplayName = displayName,
+                            userNationality = userNationality,
+                            playerNationalities = playerNationalities,
                             onMatchClick = { matchId -> navController.navigate("match_detail/$matchId") },
                             onSetArchived = { matchId, archived -> viewModel.setMatchArchived(matchId, archived) },
                             onDeleteMatch = { matchId -> viewModel.deleteMatch(matchId) },
@@ -362,11 +377,11 @@ fun TennisAppAuthenticatedRoot(
                         CreateEditOpponentScreen(
                             existingOpponent = existing,
                             onBack = { navController.popBackStack() },
-                            onSave = { first, last, club, notes ->
+                            onSave = { first, last, club, nationality, notes ->
                                 if (existing == null) {
-                                    viewModel.createOpponent(first, last, club, notes)
+                                    viewModel.createOpponent(first, last, club, nationality, notes)
                                 } else {
-                                    viewModel.updateOpponent(existing.id, first, last, club, notes)
+                                    viewModel.updateOpponent(existing.id, first, last, club, nationality, notes)
                                 }
                             },
                         )
@@ -382,6 +397,8 @@ fun TennisAppAuthenticatedRoot(
                             opponent = opp,
                             allMatches = matches,
                             userDisplayName = displayName,
+                            userNationality = userNationality,
+                            playerNationalities = playerNationalities,
                             onBack = { navController.popBackStack() },
                             onEdit = { navController.navigate("opponent_form?opponentId=$oppId") },
                             onMatchClick = { matchId -> navController.navigate("match_detail/$matchId") },
@@ -401,8 +418,8 @@ fun TennisAppAuthenticatedRoot(
                             opponents = opponents,
                             userDisplayName = displayName,
                             onBack = { navController.popBackStack() },
-                            onCreateOpponentInline = { first, last, club ->
-                                viewModel.createOpponent(first, last, club, null)
+                            onCreateOpponentInline = { first, last, club, nationality, notes ->
+                                viewModel.createOpponent(first, last, club, nationality, notes)
                             },
                             onSaveMatch = { oppId, oppName, oppClub, teamId, teamName, opp2Id, opp2Name, format, surface, dateMillis, duration, location, result, decidedByTieBreak, sets, notes, rating ->
                                 if (existing == null) {
@@ -429,6 +446,8 @@ fun TennisAppAuthenticatedRoot(
                         MatchDetailScreen(
                             match = match,
                             userDisplayName = displayName,
+                            userNationality = userNationality,
+                            playerNationalities = playerNationalities,
                             onBack = { navController.popBackStack() },
                             onEdit = { navController.navigate("match_form?matchId=$matchId") },
                             onDelete = { viewModel.deleteMatch(matchId) },
@@ -448,11 +467,12 @@ fun TennisAppAuthenticatedRoot(
                             recentlyDeletedCount = deletedMatches.size + deletedOpponents.size,
                             onBack = { navController.popBackStack() },
                             onOpenRecentlyDeleted = { navController.navigate(ROUTE_RECENTLY_DELETED) },
-                            onSave = { name, age, hand, language, theme, defaultSurface ->
+                            onSave = { name, age, hand, nationality, language, theme, defaultSurface ->
                                 viewModel.updateProfileAndSettings(
                                     name = name,
                                     age = age,
                                     dominantHand = hand,
+                                    nationality = nationality,
                                     language = language,
                                     theme = theme,
                                     defaultSurface = defaultSurface,
@@ -493,6 +513,8 @@ fun TennisAppAuthenticatedRoot(
                             deletedMatches = deletedMatches,
                             deletedOpponents = deletedOpponents,
                             userDisplayName = displayName,
+                            userNationality = userNationality,
+                            playerNationalities = playerNationalities,
                             onBack = { navController.popBackStack() },
                             onRestoreMatch = { matchId -> viewModel.restoreMatch(matchId) },
                             onDeleteMatchForever = { matchId -> viewModel.deleteMatchPermanently(matchId) },

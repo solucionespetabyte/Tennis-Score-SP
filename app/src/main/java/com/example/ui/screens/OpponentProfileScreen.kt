@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -47,9 +48,11 @@ import com.example.R
 import com.example.data.model.MatchRecord
 import com.example.data.model.Opponent
 import com.example.data.model.TennisAnalytics
+import com.example.data.model.countryDisplayName
 import com.example.ui.components.ExpressiveConfirmDialog
 import com.example.ui.components.ExpressiveTextButton
 import com.example.ui.components.MatchSummaryCard
+import com.example.ui.components.NationalityFlagBadge
 import com.example.ui.components.formatMatchDate
 import com.example.ui.components.rememberAppLocale
 import com.example.ui.theme.LocalTennisColors
@@ -61,6 +64,8 @@ fun OpponentProfileScreen(
     opponent: Opponent?,
     allMatches: List<MatchRecord>,
     userDisplayName: String,
+    userNationality: String? = null,
+    playerNationalities: Map<String, String?> = emptyMap(),
     onBack: () -> Unit,
     onEdit: () -> Unit,
     onMatchClick: (String) -> Unit,
@@ -123,8 +128,9 @@ fun OpponentProfileScreen(
         ) {
             LazyColumn(
                 modifier = Modifier
-                    .fillMaxSize()
-                    .widthIn(max = 680.dp)
+                    .widthIn(max = 600.dp)
+                    .fillMaxWidth()
+                    .fillMaxHeight()
                     .navigationBarsPadding(),
                 contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
@@ -173,6 +179,25 @@ fun OpponentProfileScreen(
                                             fontWeight = FontWeight.SemiBold,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         )
+                                    }
+                                    val countryName = countryDisplayName(opponent.nationality, appLocale)
+                                    if (countryName != null) {
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                        ) {
+                                            NationalityFlagBadge(
+                                                countryCode = opponent.nationality,
+                                                compact = true,
+                                                decorative = true,
+                                            )
+                                            Text(
+                                                text = countryName,
+                                                style = MaterialTheme.typography.bodySmall,
+                                                fontWeight = FontWeight.SemiBold,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            )
+                                        }
                                     }
                                 }
                             }
@@ -286,6 +311,8 @@ fun OpponentProfileScreen(
                         MatchSummaryCard(
                             match = match,
                             userDisplayName = userDisplayName,
+                            userNationality = userNationality,
+                            playerNationalities = playerNationalities,
                             onClick = { onMatchClick(match.id) },
                         )
                     }

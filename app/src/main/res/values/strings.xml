@@ -81,6 +81,12 @@
     <string name="opponent_first_name">First Name *</string>
     <string name="opponent_last_name">Last Name (Optional)</string>
     <string name="opponent_club">Club (Optional)</string>
+    <string name="opponent_nationality">Nationality (Optional)</string>
+    <string name="nationality_not_set">No nationality (Generic flag)</string>
+    <string name="nationality_picker_title">Select Nationality</string>
+    <string name="nationality_search_hint">Search country…</string>
+    <string name="nationality_none_option">None (White flag)</string>
+    <string name="nationality_empty_search">No matching countries</string>
     <string name="opponent_notes_title">Notes</string>
     <string name="opponent_notes_hint">e.g. Strong forehand, weak backhand, avoid cross-court rallies…</string>
     <string name="opponent_save">Save Player</string>
@@ -119,6 +125,7 @@
     <string name="match_set_n">Set %1$d</string>
     <string name="match_you">You</string>
     <string name="match_team_you">Your Team</string>
+    <string name="match_vs_label">vs</string>
     <string name="match_opponent_short">Opp</string>
     <string name="match_add_set">Add Set</string>
     <string name="match_sets_max_reached">Max 5 sets reached</string>
@@ -212,6 +219,7 @@
     <string name="profile_age_optional">Age (optional)</string>
     <string name="profile_age">Age</string>
     <string name="profile_age_not_set">Not set</string>
+    <string name="profile_nationality">Nationality (optional)</string>
     <string name="profile_hand">Playing hand</string>
     <string name="profile_theme_system">System</string>
     <string name="profile_theme_light">Light</string>
@@ -312,4 +320,7 @@
     <string name="cd_open_recently_deleted">Open recently deleted items</string>
     <string name="cd_open_link">Open %1$s</string>
     <string name="cd_run_backup_action">Run %1$s</string>
+    <string name="cd_select_nationality">Select nationality</string>
+    <string name="cd_clear_nationality">Clear nationality</string>
+    <string name="cd_generic_flag">No nationality flag</string>
 </resources>

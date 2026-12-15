@@ -14,6 +14,7 @@ import com.example.data.model.MAX_POINTS_PER_SET
 import com.example.data.model.MAX_SETS_PER_MATCH
 import com.example.data.model.Opponent
 import com.example.data.model.UserProfile
+import com.example.data.model.normalizeCountryCode
 import com.google.firebase.Firebase
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.FirebaseUser
@@ -113,6 +114,7 @@ class TennisRepository(
         name: String,
         age: Long?,
         dominantHand: DominantHand,
+        nationality: String? = null,
         language: AppLanguage,
         theme: AppTheme,
     ): Result<Unit> = try {
@@ -130,6 +132,7 @@ class TennisRepository(
                 avatarUrl = existing?.avatarUrl ?: auth.currentUser?.photoUrl?.toString(),
                 age = age,
                 dominantHand = dominantHand.name,
+                nationality = normalizeCountryCode(nationality),
                 language = language.name,
                 theme = theme.name,
                 createdAtMillis = existing?.createdAtMillis ?: now,
@@ -147,6 +150,7 @@ class TennisRepository(
         firstName: String,
         lastName: String,
         club: String?,
+        nationality: String? = null,
         notes: String?,
     ): Result<String> = try {
         val uid = requireUserId()
@@ -163,6 +167,7 @@ class TennisRepository(
                 firstName = cleanFirst,
                 lastName = cleanLast,
                 club = club?.trim()?.takeIf { it.isNotEmpty() }?.take(80),
+                nationality = normalizeCountryCode(nationality),
                 notes = notes?.trim()?.takeIf { it.isNotEmpty() }?.take(2000),
                 createdAtMillis = now,
                 updatedAtMillis = now,
@@ -180,6 +185,7 @@ class TennisRepository(
         firstName: String,
         lastName: String,
         club: String?,
+        nationality: String? = null,
         notes: String?,
     ): Result<Unit> = try {
         val uid = requireUserId()
@@ -201,6 +207,7 @@ class TennisRepository(
                 firstName = cleanFirst,
                 lastName = cleanLast,
                 club = club?.trim()?.takeIf { it.isNotEmpty() }?.take(80),
+                nationality = normalizeCountryCode(nationality),
                 notes = notes?.trim()?.takeIf { it.isNotEmpty() }?.take(2000),
                 deletedAtMillis = existing?.deletedAtMillis,
                 createdAtMillis = existing?.createdAtMillis ?: now,
@@ -561,6 +568,7 @@ class TennisRepository(
                 avatarUrl = existing?.avatarUrl ?: auth.currentUser?.photoUrl?.toString(),
                 age = prefs.age ?: existing?.age,
                 dominantHand = (prefs.dominantHand ?: existing?.let { DominantHand.fromRaw(it.dominantHand) } ?: DominantHand.RIGHT).name,
+                nationality = prefs.nationality ?: existing?.nationality,
                 language = (prefs.language ?: existing?.let { AppLanguage.fromRaw(it.language) } ?: AppLanguage.SYSTEM).name,
                 theme = (prefs.theme ?: existing?.let { AppTheme.fromRaw(it.theme) } ?: AppTheme.SYSTEM).name,
                 createdAtMillis = existing?.createdAtMillis ?: now,

@@ -9,6 +9,7 @@ import com.example.data.model.MAX_SETS_PER_MATCH
 import com.example.data.model.MatchFormat
 import com.example.data.model.MatchResult
 import com.example.data.model.MatchSetItem
+import com.example.data.model.normalizeCountryCode
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.UUID
@@ -17,6 +18,7 @@ data class BackupUserPreferences(
     val name: String?,
     val age: Long?,
     val dominantHand: DominantHand?,
+    val nationality: String? = null,
     val language: AppLanguage?,
     val theme: AppTheme?,
     val defaultSurface: CourtSurface?,
@@ -65,6 +67,7 @@ object TennisBackupManager {
                         put("name", userProfile.name)
                         if (userProfile.age != null) put("age", userProfile.age) else put("age", JSONObject.NULL)
                         put("dominantHand", userProfile.dominantHand)
+                        putNullableString("nationality", userProfile.nationality)
                         put("language", userProfile.language)
                         put("theme", userProfile.theme)
                         put("defaultSurface", defaultSurface.name)
@@ -81,6 +84,7 @@ object TennisBackupManager {
                                 put("firstName", opp.firstName)
                                 put("lastName", opp.lastName)
                                 putNullableString("club", opp.club)
+                                putNullableString("nationality", opp.nationality)
                                 putNullableString("notes", opp.notes)
                                 putNullableLong("deletedAtMillis", opp.deletedAtMillis)
                                 put("createdAtMillis", opp.createdAtMillis)
@@ -156,6 +160,7 @@ object TennisBackupManager {
                 name = obj.optNullableString("name")?.trim()?.takeIf { it.isNotEmpty() }?.take(80),
                 age = obj.optNullableLong("age")?.takeIf { it in 5L..120L },
                 dominantHand = obj.optNullableString("dominantHand")?.let { DominantHand.fromRaw(it) },
+                nationality = normalizeCountryCode(obj.optNullableString("nationality")),
                 language = obj.optNullableString("language")?.let { AppLanguage.fromRaw(it) },
                 theme = obj.optNullableString("theme")?.let { AppTheme.fromRaw(it) },
                 defaultSurface = obj.optNullableString("defaultSurface")?.let { CourtSurface.fromRaw(it) },
@@ -200,6 +205,7 @@ object TennisBackupManager {
                         firstName = firstName,
                         lastName = obj.optString("lastName", "").trim().take(50),
                         club = obj.optNullableString("club")?.trim()?.takeIf { it.isNotEmpty() }?.take(80),
+                        nationality = normalizeCountryCode(obj.optNullableString("nationality")),
                         notes = obj.optNullableString("notes")?.trim()?.takeIf { it.isNotEmpty() }?.take(2000),
                         deletedAtMillis = obj.optNullableLong("deletedAtMillis"),
                         createdAtMillis = obj.optLong("createdAtMillis", now),

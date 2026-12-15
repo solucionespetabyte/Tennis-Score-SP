@@ -14,7 +14,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         OpponentEntity::class,
         MatchEntity::class,
     ],
-    version = 5,
+    version = 6,
     exportSchema = true,
 )
 @TypeConverters(MatchSetTypeConverter::class)
@@ -106,6 +106,13 @@ abstract class TennisDatabase : RoomDatabase() {
             }
         }
 
+        internal val MIGRATION_5_6 = object : Migration(5, 6) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE opponents ADD COLUMN nationality TEXT")
+                db.execSQL("ALTER TABLE user_profiles ADD COLUMN nationality TEXT")
+            }
+        }
+
         fun getInstance(context: Context): TennisDatabase {
             return INSTANCE ?: synchronized(this) {
                 INSTANCE ?: Room.databaseBuilder(
@@ -113,7 +120,7 @@ abstract class TennisDatabase : RoomDatabase() {
                     TennisDatabase::class.java,
                     "tennis_score_sp.db",
                 )
-                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
                     .build()
                     .also { INSTANCE = it }
             }

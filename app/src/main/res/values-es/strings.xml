@@ -81,6 +81,12 @@
     <string name="opponent_first_name">Nombre *</string>
     <string name="opponent_last_name">Apellido (Opcional)</string>
     <string name="opponent_club">Club (Opcional)</string>
+    <string name="opponent_nationality">Nacionalidad (Opcional)</string>
+    <string name="nationality_not_set">Sin nacionalidad (Bandera blanca)</string>
+    <string name="nationality_picker_title">Seleccionar nacionalidad</string>
+    <string name="nationality_search_hint">Buscar país…</string>
+    <string name="nationality_none_option">Ninguna (Bandera blanca)</string>
+    <string name="nationality_empty_search">No se encontraron países</string>
     <string name="opponent_notes_title">Notas</string>
     <string name="opponent_notes_hint">ej. Derecha fuerte, revés débil, evitar peloteos cruzados…</string>
     <string name="opponent_save">Guardar Jugador</string>
@@ -119,6 +125,7 @@
     <string name="match_set_n">Set %1$d</string>
     <string name="match_you">Tú</string>
     <string name="match_team_you">Tu Equipo</string>
+    <string name="match_vs_label">vs</string>
     <string name="match_opponent_short">Rival</string>
     <string name="match_add_set">Agregar Set</string>
     <string name="match_sets_max_reached">Máximo 5 sets alcanzados</string>
@@ -212,6 +219,7 @@
     <string name="profile_age_optional">Edad (opcional)</string>
     <string name="profile_age">Edad</string>
     <string name="profile_age_not_set">Sin definir</string>
+    <string name="profile_nationality">Nacionalidad (opcional)</string>
     <string name="profile_hand">Mano de juego</string>
     <string name="profile_theme_system">Sistema</string>
     <string name="profile_theme_light">Claro</string>
@@ -312,4 +320,7 @@
     <string name="cd_open_recently_deleted">Abrir elementos eliminados recientemente</string>
     <string name="cd_open_link">Abrir %1$s</string>
     <string name="cd_run_backup_action">Ejecutar %1$s</string>
+    <string name="cd_select_nationality">Seleccionar nacionalidad</string>
+    <string name="cd_clear_nationality">Quitar nacionalidad</string>
+    <string name="cd_generic_flag">Bandera sin nacionalidad</string>
 </resources>
