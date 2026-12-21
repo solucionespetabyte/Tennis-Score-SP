@@ -106,14 +106,43 @@ interface TennisDao {
         )
     }
 
+    @Query(
+        "SELECT COUNT(*) FROM matches WHERE userId = :userId " +
+            "AND (opponentId = :opponentId OR teammateId = :opponentId OR opponent2Id = :opponentId)"
+    )
+    suspend fun countMatchesReferencingOpponent(userId: String, opponentId: String): Int
+
     @Query("UPDATE opponents SET deletedAtMillis = :deletedAtMillis, updatedAtMillis = :deletedAtMillis WHERE userId = :userId AND id = :opponentId")
     suspend fun softDeleteOpponent(userId: String, opponentId: String, deletedAtMillis: Long)
+
+    @Transaction
+    suspend fun softDeleteOpponentIfUnused(
+        userId: String,
+        opponentId: String,
+        deletedAtMillis: Long,
+    ): Int {
+        val count = countMatchesReferencingOpponent(userId, opponentId)
+        if (count > 0) return count
+        softDeleteOpponent(userId, opponentId, deletedAtMillis)
+        return 0
+    }
 
     @Query("UPDATE opponents SET deletedAtMillis = NULL, updatedAtMillis = :updatedAtMillis WHERE userId = :userId AND id = :opponentId")
     suspend fun restoreOpponent(userId: String, opponentId: String, updatedAtMillis: Long)
 
     @Query("DELETE FROM opponents WHERE userId = :userId AND id = :opponentId")
     suspend fun deleteOpponentPermanently(userId: String, opponentId: String)
+
+    @Transaction
+    suspend fun deleteOpponentPermanentlyIfUnused(
+        userId: String,
+        opponentId: String,
+    ): Int {
+        val count = countMatchesReferencingOpponent(userId, opponentId)
+        if (count > 0) return count
+        deleteOpponentPermanently(userId, opponentId)
+        return 0
+    }
 
     @Query("DELETE FROM opponents WHERE userId = :userId AND deletedAtMillis IS NOT NULL AND deletedAtMillis < :cutoffMillis")
     suspend fun purgeExpiredOpponents(userId: String, cutoffMillis: Long)

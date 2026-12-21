@@ -1712,14 +1712,18 @@ private fun SetScoreStepperRow(
     onRemove: () -> Unit,
 ) {
     val tennisColors = LocalTennisColors.current
+    val userLeading = userGames > oppGames
+    val oppLeading = oppGames > userGames
+
     Surface(
-        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
-        shape = RoundedCornerShape(16.dp),
+        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+        shape = RoundedCornerShape(18.dp),
+        border = BorderStroke(1.dp, tennisColors.cardBorder.copy(alpha = 0.65f)),
         modifier = Modifier.fillMaxWidth(),
     ) {
         Column(
-            modifier = Modifier.padding(12.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -1730,11 +1734,13 @@ private fun SetScoreStepperRow(
                     text = stringResource(R.string.match_set_n, setNumber),
                     style = MaterialTheme.typography.labelLarge,
                     fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(vertical = if (canRemove) 0.dp else 4.dp),
                 )
                 if (canRemove) {
                     IconButton(
                         onClick = onRemove,
-                        modifier = Modifier.size(32.dp),
+                        modifier = Modifier.testTag("remove_set_$setNumber"),
                     ) {
                         Icon(
                             Icons.Rounded.Close,
@@ -1745,31 +1751,87 @@ private fun SetScoreStepperRow(
                     }
                 }
             }
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                GameStepper(
-                    label = userLabel,
-                    value = userGames,
-                    onDecrement = { onUserGamesChange(userGames - 1L) },
-                    onIncrement = { onUserGamesChange(userGames + 1L) },
-                )
-                Text(
-                    text = "-",
-                    style = MaterialTheme.typography.headlineMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = tennisColors.textMuted,
-                )
-                GameStepper(
-                    label = oppLabel,
-                    value = oppGames,
-                    onDecrement = { onOppGamesChange(oppGames - 1L) },
-                    onIncrement = { onOppGamesChange(oppGames + 1L) },
-                )
-            }
+
+            androidx.compose.material3.HorizontalDivider(
+                color = tennisColors.cardBorder.copy(alpha = 0.55f),
+            )
+
+            ScoreboardTeamInputRow(
+                label = userLabel,
+                value = userGames,
+                isLeading = userLeading,
+                leadingColor = tennisColors.success,
+                onDecrement = { onUserGamesChange(userGames - 1L) },
+                onIncrement = { onUserGamesChange(userGames + 1L) },
+                testTagPrefix = "set_${setNumber}_user",
+            )
+
+            ScoreboardTeamInputRow(
+                label = oppLabel,
+                value = oppGames,
+                isLeading = oppLeading,
+                leadingColor = tennisColors.warning,
+                onDecrement = { onOppGamesChange(oppGames - 1L) },
+                onIncrement = { onOppGamesChange(oppGames + 1L) },
+                testTagPrefix = "set_${setNumber}_opp",
+            )
         }
+    }
+}
+
+@Composable
+private fun ScoreboardTeamInputRow(
+    label: String,
+    value: Long,
+    isLeading: Boolean,
+    leadingColor: androidx.compose.ui.graphics.Color,
+    onDecrement: () -> Unit,
+    onIncrement: () -> Unit,
+    testTagPrefix: String,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 2.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Row(
+            modifier = Modifier.weight(1f),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Box(
+                modifier = Modifier
+                    .width(3.dp)
+                    .height(18.dp)
+                    .clip(CircleShape)
+                    .background(
+                        if (isLeading) leadingColor else androidx.compose.ui.graphics.Color.Transparent
+                    ),
+            )
+            Text(
+                text = label,
+                style = MaterialTheme.typography.bodyLarge,
+                fontWeight = if (isLeading) FontWeight.Bold else FontWeight.SemiBold,
+                color = if (isLeading) {
+                    MaterialTheme.colorScheme.onSurface
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                },
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+
+        GameStepper(
+            label = label,
+            value = value,
+            valueColor = if (isLeading) leadingColor else MaterialTheme.colorScheme.onSurface,
+            onDecrement = onDecrement,
+            onIncrement = onIncrement,
+            testTagPrefix = testTagPrefix,
+        )
     }
 }
 
@@ -1777,51 +1839,50 @@ private fun SetScoreStepperRow(
 private fun GameStepper(
     label: String,
     value: Long,
+    valueColor: androidx.compose.ui.graphics.Color,
     onDecrement: () -> Unit,
     onIncrement: () -> Unit,
+    testTagPrefix: String,
 ) {
     val tennisColors = LocalTennisColors.current
     val canDecrement = value > 0L
     val canIncrement = value < MAX_POINTS_PER_SET
-    Column(
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(4.dp),
+
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(2.dp),
     ) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelSmall,
-            fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        val decInteraction = remember { MutableInteractionSource() }
+        val decPressed by decInteraction.collectIsPressedAsState()
+        val decShape = rememberExpressiveShape(
+            pressed = decPressed && canDecrement,
+            restingRadius = 20.dp,
+            pressedRadius = 11.dp,
         )
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        Box(
+            modifier = Modifier
+                .minimumInteractiveComponentSize()
+                .size(48.dp)
+                .alpha(if (canDecrement) 1f else 0.38f)
+                .clip(CircleShape)
+                .clickable(
+                    enabled = canDecrement,
+                    interactionSource = decInteraction,
+                    indication = null,
+                    role = Role.Button,
+                    onClickLabel = stringResource(R.string.cd_decrease_games, label),
+                    onClick = onDecrement,
+                )
+                .testTag("${testTagPrefix}_dec"),
+            contentAlignment = Alignment.Center,
         ) {
-            val decInteraction = remember { MutableInteractionSource() }
-            val decPressed by decInteraction.collectIsPressedAsState()
-            val decShape = rememberExpressiveShape(
-                pressed = decPressed && canDecrement,
-                restingRadius = 20.dp,
-                pressedRadius = 11.dp,
-            )
             Surface(
                 color = MaterialTheme.colorScheme.surface,
                 shape = decShape,
                 border = BorderStroke(1.dp, tennisColors.cardBorder),
                 modifier = Modifier
-                    .minimumInteractiveComponentSize()
                     .size(40.dp)
-                    .alpha(if (canDecrement) 1f else 0.38f)
-                    .expressivePress(decInteraction, pressedScale = if (canDecrement) 0.88f else 1f)
-                    .clip(decShape)
-                    .clickable(
-                        enabled = canDecrement,
-                        interactionSource = decInteraction,
-                        indication = null,
-                        role = Role.Button,
-                        onClickLabel = stringResource(R.string.cd_decrease_games, label),
-                        onClick = onDecrement,
-                    ),
+                    .expressivePress(decInteraction, pressedScale = if (canDecrement) 0.88f else 1f),
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Icon(
@@ -1832,39 +1893,52 @@ private fun GameStepper(
                     )
                 }
             }
-            Text(
-                text = value.toString(),
-                style = MaterialTheme.typography.headlineMedium,
-                fontWeight = FontWeight.Bold,
-                textAlign = TextAlign.Center,
-                modifier = Modifier
-                    .widthIn(min = 38.dp)
-                    .padding(horizontal = 4.dp),
-            )
-            val incInteraction = remember { MutableInteractionSource() }
-            val incPressed by incInteraction.collectIsPressedAsState()
-            val incShape = rememberExpressiveShape(
-                pressed = incPressed && canIncrement,
-                restingRadius = 20.dp,
-                pressedRadius = 11.dp,
-            )
+        }
+
+        Text(
+            text = value.toString(),
+            style = MaterialTheme.typography.headlineSmall.copy(
+                fontFeatureSettings = "tnum",
+            ),
+            fontWeight = FontWeight.Bold,
+            color = valueColor,
+            textAlign = TextAlign.Center,
+            modifier = Modifier
+                .widthIn(min = 38.dp)
+                .padding(horizontal = 4.dp)
+                .testTag("${testTagPrefix}_value"),
+        )
+
+        val incInteraction = remember { MutableInteractionSource() }
+        val incPressed by incInteraction.collectIsPressedAsState()
+        val incShape = rememberExpressiveShape(
+            pressed = incPressed && canIncrement,
+            restingRadius = 20.dp,
+            pressedRadius = 11.dp,
+        )
+        Box(
+            modifier = Modifier
+                .minimumInteractiveComponentSize()
+                .size(48.dp)
+                .alpha(if (canIncrement) 1f else 0.38f)
+                .clip(CircleShape)
+                .clickable(
+                    enabled = canIncrement,
+                    interactionSource = incInteraction,
+                    indication = null,
+                    role = Role.Button,
+                    onClickLabel = stringResource(R.string.cd_increase_games, label),
+                    onClick = onIncrement,
+                )
+                .testTag("${testTagPrefix}_inc"),
+            contentAlignment = Alignment.Center,
+        ) {
             Surface(
                 color = tennisColors.tennisGreen,
                 shape = incShape,
                 modifier = Modifier
-                    .minimumInteractiveComponentSize()
                     .size(40.dp)
-                    .alpha(if (canIncrement) 1f else 0.38f)
-                    .expressivePress(incInteraction, pressedScale = if (canIncrement) 0.88f else 1f)
-                    .clip(incShape)
-                    .clickable(
-                        enabled = canIncrement,
-                        interactionSource = incInteraction,
-                        indication = null,
-                        role = Role.Button,
-                        onClickLabel = stringResource(R.string.cd_increase_games, label),
-                        onClick = onIncrement,
-                    ),
+                    .expressivePress(incInteraction, pressedScale = if (canIncrement) 0.88f else 1f),
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Icon(

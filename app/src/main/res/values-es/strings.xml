@@ -99,7 +99,7 @@
     <string name="opponent_current_streak">Racha Actual</string>
     <string name="opponent_match_history">Historial de Partidos</string>
     <string name="opponent_delete">Eliminar Jugador</string>
-    <string name="opponent_delete_confirm">¿Eliminar este jugador? Sus partidos seguirán en el historial.</string>
+    <string name="opponent_delete_confirm">¿Eliminar este perfil de jugador? No se podrá eliminar si tiene partidos relacionados.</string>
 
     <!-- Add / Edit Match -->
     <string name="match_add_title">Agregar Partido</string>
@@ -288,6 +288,7 @@
     <string name="error_save_player">No se pudo guardar el jugador.</string>
     <string name="error_update_player">No se pudo actualizar el jugador.</string>
     <string name="error_delete_player">No se pudo eliminar el jugador.</string>
+    <string name="error_delete_player_has_matches">No se puede eliminar este jugador porque tiene partidos relacionados.</string>
     <string name="error_restore_player">No se pudo restaurar el jugador.</string>
     <string name="error_save_match">No se pudo guardar el partido.</string>
     <string name="error_update_match">No se pudo actualizar el partido.</string>
@@ -323,4 +324,5 @@
     <string name="cd_select_nationality">Seleccionar nacionalidad</string>
     <string name="cd_clear_nationality">Quitar nacionalidad</string>
     <string name="cd_generic_flag">Bandera sin nacionalidad</string>
+    <string name="cd_winner_indicator">Ganador</string>
 </resources>

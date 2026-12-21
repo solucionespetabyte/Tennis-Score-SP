@@ -99,7 +99,7 @@
     <string name="opponent_current_streak">Current Streak</string>
     <string name="opponent_match_history">Match History</string>
     <string name="opponent_delete">Delete Player</string>
-    <string name="opponent_delete_confirm">Delete this player profile? Existing matches will remain in history.</string>
+    <string name="opponent_delete_confirm">Delete this player profile? Players with related matches cannot be deleted.</string>
 
     <!-- Add / Edit Match -->
     <string name="match_add_title">Add Match</string>
@@ -288,6 +288,7 @@
     <string name="error_save_player">Could not save player.</string>
     <string name="error_update_player">Could not update player.</string>
     <string name="error_delete_player">Could not delete player.</string>
+    <string name="error_delete_player_has_matches">Cannot delete this player because they have related matches.</string>
     <string name="error_restore_player">Could not restore player.</string>
     <string name="error_save_match">Could not save match.</string>
     <string name="error_update_match">Could not update match.</string>
@@ -323,4 +324,5 @@
     <string name="cd_select_nationality">Select nationality</string>
     <string name="cd_clear_nationality">Clear nationality</string>
     <string name="cd_generic_flag">No nationality flag</string>
+    <string name="cd_winner_indicator">Winner</string>
 </resources>

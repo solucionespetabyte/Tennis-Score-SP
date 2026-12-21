@@ -952,4 +952,86 @@ class ExampleRobolectricTest {
         assertEquals("IT", restored.opponents[0].nationality)
         assertEquals(null, restored.opponents[1].nationality)
     }
+
+    @Test
+    fun `deleting player with related matches is blocked across all roles and error maps properly`() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val db = Room.inMemoryDatabaseBuilder(context, TennisDatabase::class.java)
+            .allowMainThreadQueries()
+            .build()
+        try {
+            val dao = db.tennisDao()
+            val opp1 = OpponentEntity(
+                id = "opp-1",
+                userId = "u1",
+                firstName = "Albert",
+                lastName = "",
+                club = null,
+                notes = null,
+                createdAtMillis = 100L,
+                updatedAtMillis = 100L,
+            )
+            val teammate = opp1.copy(id = "team-1", firstName = "Francesco")
+            val opp2 = opp1.copy(id = "opp-2", firstName = "René")
+            val unusedPlayer = opp1.copy(id = "unused-1", firstName = "Unused")
+            dao.upsertOpponents(listOf(opp1, teammate, opp2, unusedPlayer))
+
+            val doublesMatch = MatchEntity(
+                id = "m-doubles",
+                userId = "u1",
+                opponentId = "opp-1",
+                opponentName = "Albert",
+                opponentClub = null,
+                teammateId = "team-1",
+                teammateName = "Francesco",
+                opponent2Id = "opp-2",
+                opponent2Name = "René",
+                sport = "TENNIS",
+                format = MatchFormat.DOUBLES.name,
+                surface = CourtSurface.HARD.name,
+                matchDateMillis = 1700000000000L,
+                durationMinutes = 30L,
+                location = null,
+                result = MatchResult.LOST.name,
+                decidedByTieBreak = false,
+                sets = listOf(MatchSetItem(1L, 3L, 6L)),
+                notes = null,
+                rating = 2L,
+                archived = false,
+                deletedAtMillis = null,
+                createdAtMillis = 100L,
+                updatedAtMillis = 100L,
+            )
+            dao.upsertMatch(doublesMatch)
+
+            // Every referenced role must block both soft-delete and permanent delete
+            assertEquals(1, dao.softDeleteOpponentIfUnused("u1", "opp-1", 500L))
+            assertEquals(1, dao.softDeleteOpponentIfUnused("u1", "team-1", 500L))
+            assertEquals(1, dao.softDeleteOpponentIfUnused("u1", "opp-2", 500L))
+            assertEquals(1, dao.deleteOpponentPermanentlyIfUnused("u1", "opp-1"))
+            assertEquals(1, dao.deleteOpponentPermanentlyIfUnused("u1", "team-1"))
+            assertEquals(1, dao.deleteOpponentPermanentlyIfUnused("u1", "opp-2"))
+
+            assertEquals(null, dao.getOpponentOnce("u1", "opp-1")?.deletedAtMillis)
+            assertEquals(null, dao.getOpponentOnce("u1", "team-1")?.deletedAtMillis)
+            assertEquals(null, dao.getOpponentOnce("u1", "opp-2")?.deletedAtMillis)
+
+            // Unused player can be soft-deleted and permanently deleted
+            assertEquals(0, dao.softDeleteOpponentIfUnused("u1", "unused-1", 500L))
+            assertEquals(500L, dao.getOpponentOnce("u1", "unused-1")?.deletedAtMillis)
+            assertEquals(0, dao.deleteOpponentPermanentlyIfUnused("u1", "unused-1"))
+            assertEquals(null, dao.getOpponentOnce("u1", "unused-1"))
+
+            // Exception maps to localized error resource
+            assertEquals(
+                R.string.error_delete_player_has_matches,
+                resolveTennisErrorResId(
+                    TennisDomainException.PlayerHasRelatedMatches(1),
+                    R.string.error_delete_player,
+                ),
+            )
+        } finally {
+            db.close()
+        }
+    }
 }

@@ -1,8 +1,6 @@
 package com.example.ui.components
 
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -77,17 +75,13 @@ fun NationalityFlagBadge(
     compact: Boolean = false,
     decorative: Boolean = false,
 ) {
-    val tennisColors = LocalTennisColors.current
     val appLocale = rememberAppLocale()
     val flagEmoji = remember(countryCode) { countryCodeToFlagEmoji(countryCode) }
     val countryName = remember(countryCode, appLocale) { countryDisplayName(countryCode, appLocale) }
     val genericCd = stringResource(R.string.cd_generic_flag)
 
-    val badgeWidth = if (compact) 21.dp else 25.dp
-    val badgeHeight = if (compact) 15.dp else 18.dp
-    val cornerRadius = if (compact) 4.dp else 5.dp
-    val emojiSize = if (compact) 11.sp else 13.sp
-    val iconSize = if (compact) 10.dp else 12.dp
+    val emojiSize = if (compact) 15.sp else 18.sp
+    val iconSize = if (compact) 15.dp else 18.dp
 
     val semanticsModifier = if (decorative) {
         Modifier
@@ -98,38 +92,21 @@ fun NationalityFlagBadge(
     }
 
     if (flagEmoji != null) {
-        Box(
-            modifier = modifier
-                .then(semanticsModifier)
-                .size(width = badgeWidth, height = badgeHeight)
-                .clip(RoundedCornerShape(cornerRadius))
-                .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f))
-                .border(0.75.dp, tennisColors.cardBorder, RoundedCornerShape(cornerRadius)),
-            contentAlignment = Alignment.Center,
-        ) {
-            Text(
-                text = flagEmoji,
-                fontSize = emojiSize,
-                lineHeight = emojiSize,
-            )
-        }
+        Text(
+            text = flagEmoji,
+            fontSize = emojiSize,
+            lineHeight = emojiSize,
+            modifier = modifier.then(semanticsModifier),
+        )
     } else {
-        Box(
+        Icon(
+            imageVector = Icons.Outlined.Flag,
+            contentDescription = null,
+            tint = Color(0xFF9CA3AF),
             modifier = modifier
                 .then(semanticsModifier)
-                .size(width = badgeWidth, height = badgeHeight)
-                .clip(RoundedCornerShape(cornerRadius))
-                .background(Color.White)
-                .border(1.dp, tennisColors.cardBorder, RoundedCornerShape(cornerRadius)),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                imageVector = Icons.Outlined.Flag,
-                contentDescription = null,
-                tint = Color(0xFF9CA3AF),
-                modifier = Modifier.size(iconSize),
-            )
-        }
+                .size(iconSize),
+        )
     }
 }
 

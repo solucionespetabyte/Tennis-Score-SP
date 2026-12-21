@@ -38,6 +38,10 @@ sealed class TennisDomainException(
     class InvalidDuration : TennisDomainException(R.string.error_invalid_duration, "Duration must be between 1 and 600 minutes")
     class InvalidRating : TennisDomainException(R.string.error_invalid_rating, "Rating must be 1..5")
     class WrongAccountRecord : TennisDomainException(R.string.error_record_wrong_account, "Record belongs to another account")
+    class PlayerHasRelatedMatches(val matchCount: Int = 0) : TennisDomainException(
+        R.string.error_delete_player_has_matches,
+        "Cannot delete player because they have $matchCount related matches",
+    )
     class InvalidUserId : TennisDomainException(R.string.error_generic_operation, "User ID must not be blank")
 }
 
@@ -223,8 +227,11 @@ class TennisRepository(
 
     suspend fun deleteOpponent(opponentId: String): Result<Unit> = try {
         val uid = requireUserId()
-        require(opponentId.isNotBlank())
-        dao.softDeleteOpponent(uid, opponentId, System.currentTimeMillis())
+        if (opponentId.isBlank()) throw TennisDomainException.OpponentRequired()
+        val relatedCount = dao.softDeleteOpponentIfUnused(uid, opponentId, System.currentTimeMillis())
+        if (relatedCount > 0) {
+            throw TennisDomainException.PlayerHasRelatedMatches(relatedCount)
+        }
         Result.success(Unit)
     } catch (e: CancellationException) {
         throw e
@@ -234,7 +241,7 @@ class TennisRepository(
 
     suspend fun restoreOpponent(opponentId: String): Result<Unit> = try {
         val uid = requireUserId()
-        require(opponentId.isNotBlank())
+        if (opponentId.isBlank()) throw TennisDomainException.OpponentRequired()
         dao.restoreOpponent(uid, opponentId, System.currentTimeMillis())
         Result.success(Unit)
     } catch (e: CancellationException) {
@@ -245,8 +252,11 @@ class TennisRepository(
 
     suspend fun deleteOpponentPermanently(opponentId: String): Result<Unit> = try {
         val uid = requireUserId()
-        require(opponentId.isNotBlank())
-        dao.deleteOpponentPermanently(uid, opponentId)
+        if (opponentId.isBlank()) throw TennisDomainException.OpponentRequired()
+        val relatedCount = dao.deleteOpponentPermanentlyIfUnused(uid, opponentId)
+        if (relatedCount > 0) {
+            throw TennisDomainException.PlayerHasRelatedMatches(relatedCount)
+        }
         Result.success(Unit)
     } catch (e: CancellationException) {
         throw e

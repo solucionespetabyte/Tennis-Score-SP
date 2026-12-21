@@ -201,8 +201,11 @@ fun MatchDetailScreen(
                                 userNationality = userNationality,
                                 playerNationalities = playerNationalities,
                                 useFullNames = true,
-                                line1Style = MaterialTheme.typography.titleMedium.copy(fontSize = 15.sp),
-                                line2Style = MaterialTheme.typography.headlineSmall.copy(fontSize = 21.sp, lineHeight = 26.sp),
+                                showPerSetScores = true,
+                                rowTextStyle = MaterialTheme.typography.titleMedium.copy(
+                                    fontSize = 17.sp,
+                                    lineHeight = 22.sp,
+                                ),
                             )
 
                             HorizontalDivider(color = tennisColors.cardBorder)
@@ -277,21 +280,25 @@ fun MatchDetailScreen(
                                         fontWeight = FontWeight.Bold,
                                         color = MaterialTheme.colorScheme.onSurface,
                                     )
-                                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                    ) {
                                         Text(
                                             text = setItem.userGames.toString(),
-                                            style = MaterialTheme.typography.headlineMedium,
+                                            style = MaterialTheme.typography.headlineMedium.copy(fontFeatureSettings = "tnum"),
                                             fontWeight = FontWeight.Bold,
                                             color = if (userWonSet) tennisColors.success else MaterialTheme.colorScheme.onSurface,
                                         )
                                         Text(
-                                            text = "-",
-                                            style = MaterialTheme.typography.headlineMedium,
+                                            text = "–",
+                                            style = MaterialTheme.typography.titleLarge,
+                                            fontWeight = FontWeight.SemiBold,
                                             color = tennisColors.textMuted,
                                         )
                                         Text(
                                             text = setItem.opponentGames.toString(),
-                                            style = MaterialTheme.typography.headlineMedium,
+                                            style = MaterialTheme.typography.headlineMedium.copy(fontFeatureSettings = "tnum"),
                                             fontWeight = FontWeight.Bold,
                                             color = if (oppWonSet) tennisColors.warning else MaterialTheme.colorScheme.onSurface,
                                         )

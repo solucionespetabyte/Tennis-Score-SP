@@ -23,7 +23,6 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -59,6 +58,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
@@ -94,7 +94,6 @@ fun TennisTopHeader(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .statusBarsPadding()
             .padding(horizontal = 20.dp, vertical = 14.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
@@ -401,131 +400,233 @@ fun MatchupLinesBlock(
     userNationality: String? = null,
     playerNationalities: Map<String, String?> = emptyMap(),
     useFullNames: Boolean = false,
-    line1Style: TextStyle = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp),
-    line2Style: TextStyle = MaterialTheme.typography.titleMedium.copy(fontSize = 16.sp, lineHeight = 21.sp),
+    showPerSetScores: Boolean = false,
+    rowTextStyle: TextStyle = MaterialTheme.typography.titleMedium.copy(
+        fontSize = 15.sp,
+        lineHeight = 20.sp,
+    ),
     modifier: Modifier = Modifier,
 ) {
     val tennisColors = LocalTennisColors.current
     val youFallback = stringResource(R.string.match_you)
-    val vsLabel = stringResource(R.string.match_vs_label)
+    val sortedSets = remember(match.sets) { match.sets.sortedBy { it.setNumber } }
+    val userWon = match.resultEnum == MatchResult.WON
+    val oppWon = match.resultEnum == MatchResult.LOST
+    val neutralResult = !userWon && !oppWon
+
+    val row1Weight = when {
+        userWon -> FontWeight.Bold
+        neutralResult -> FontWeight.SemiBold
+        else -> FontWeight.Medium
+    }
+    val row2Weight = when {
+        oppWon -> FontWeight.Bold
+        neutralResult -> FontWeight.SemiBold
+        else -> FontWeight.Medium
+    }
+    val row1Color = if (userWon || neutralResult) {
+        MaterialTheme.colorScheme.onSurface
+    } else {
+        MaterialTheme.colorScheme.onSurfaceVariant
+    }
+    val row2Color = if (oppWon || neutralResult) {
+        MaterialTheme.colorScheme.onSurface
+    } else {
+        MaterialTheme.colorScheme.onSurfaceVariant
+    }
+
+    val compactFlag = !useFullNames
+    val winnerCd = stringResource(R.string.cd_winner_indicator)
 
     Column(
         modifier = modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        if (match.formatEnum == MatchFormat.DOUBLES) {
-            val youLabel = if (useFullNames) {
-                userDisplayName.ifBlank { youFallback }
+        // Row 1: You / Your Team
+        ScoreboardSideRow(
+            isWinner = userWon,
+            winnerColor = tennisColors.success,
+            winnerContentDescription = winnerCd,
+            scores = if (showPerSetScores) sortedSets.map { it.userGames to (it.userGames > it.opponentGames) } else emptyList(),
+            scoreStyle = rowTextStyle.copy(fontFeatureSettings = "tnum"),
+            scoreAccentColor = tennisColors.success,
+        ) {
+            if (match.formatEnum == MatchFormat.DOUBLES) {
+                val youLabel = if (useFullNames) {
+                    userDisplayName.ifBlank { youFallback }
+                } else {
+                    formatFirstAndLastInitial(userDisplayName, fallback = youFallback)
+                }
+                val teammateLabel = if (useFullNames) {
+                    match.teammateName?.takeIf { it.isNotBlank() } ?: "?"
+                } else {
+                    formatFirstAndLastInitial(match.teammateName.orEmpty(), fallback = "?")
+                }
+                DoublesSideInline(
+                    firstName = youLabel,
+                    firstCountry = userNationality,
+                    secondName = teammateLabel,
+                    secondCountry = match.teammateId?.let { playerNationalities[it] },
+                    textStyle = rowTextStyle,
+                    fontWeight = row1Weight,
+                    textColor = row1Color,
+                    compactFlag = compactFlag,
+                )
             } else {
-                formatFirstAndLastInitial(userDisplayName, fallback = youFallback)
-            }
-            val teammateLabel = if (useFullNames) {
-                match.teammateName?.takeIf { it.isNotBlank() } ?: "?"
-            } else {
-                formatFirstAndLastInitial(match.teammateName.orEmpty(), fallback = "?")
-            }
-            val opp1Label = if (useFullNames) {
-                match.opponentName.ifBlank { "?" }
-            } else {
-                formatFirstAndLastInitial(match.opponentName, fallback = "?")
-            }
-            val opp2Label = if (useFullNames) {
-                match.opponent2Name?.takeIf { it.isNotBlank() } ?: "?"
-            } else {
-                formatFirstAndLastInitial(match.opponent2Name.orEmpty(), fallback = "?")
-            }
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
                 PlayerWithFlagInline(
-                    name = youLabel,
+                    name = userDisplayName.ifBlank { youFallback },
                     countryCode = userNationality,
-                    textStyle = line1Style,
-                    fontWeight = FontWeight.SemiBold,
-                    textColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                    compactFlag = true,
-                    modifier = Modifier.weight(1f, fill = false),
-                )
-                Text(
-                    text = "/",
-                    style = line1Style,
-                    fontWeight = FontWeight.SemiBold,
-                    color = tennisColors.textMuted,
-                )
-                PlayerWithFlagInline(
-                    name = teammateLabel,
-                    countryCode = match.teammateId?.let { playerNationalities[it] },
-                    textStyle = line1Style,
-                    fontWeight = FontWeight.SemiBold,
-                    textColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                    compactFlag = true,
-                    modifier = Modifier.weight(1f, fill = false),
-                )
-                VsPill(label = vsLabel)
-            }
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                PlayerWithFlagInline(
-                    name = opp1Label,
-                    countryCode = playerNationalities[match.opponentId],
-                    textStyle = line2Style,
-                    fontWeight = FontWeight.Bold,
-                    textColor = MaterialTheme.colorScheme.onSurface,
-                    compactFlag = !useFullNames,
-                    modifier = Modifier.weight(1f, fill = false),
-                )
-                Text(
-                    text = "/",
-                    style = line2Style,
-                    fontWeight = FontWeight.Bold,
-                    color = tennisColors.textMuted,
-                )
-                PlayerWithFlagInline(
-                    name = opp2Label,
-                    countryCode = match.opponent2Id?.let { playerNationalities[it] },
-                    textStyle = line2Style,
-                    fontWeight = FontWeight.Bold,
-                    textColor = MaterialTheme.colorScheme.onSurface,
-                    compactFlag = !useFullNames,
-                    modifier = Modifier.weight(1f, fill = false),
+                    textStyle = rowTextStyle,
+                    fontWeight = row1Weight,
+                    textColor = row1Color,
+                    compactFlag = compactFlag,
                 )
             }
-        } else {
-            val youLabel = userDisplayName.ifBlank { youFallback }
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(7.dp),
-            ) {
-                PlayerWithFlagInline(
-                    name = youLabel,
-                    countryCode = userNationality,
-                    textStyle = line1Style,
-                    fontWeight = FontWeight.SemiBold,
-                    textColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                    compactFlag = true,
-                    modifier = Modifier.weight(1f, fill = false),
-                )
-                VsPill(label = vsLabel)
-            }
-
-            PlayerWithFlagInline(
-                name = match.opponentName,
-                countryCode = playerNationalities[match.opponentId],
-                textStyle = line2Style,
-                fontWeight = FontWeight.Bold,
-                textColor = MaterialTheme.colorScheme.onSurface,
-                compactFlag = false,
-                modifier = Modifier.fillMaxWidth(),
-            )
         }
+
+        androidx.compose.material3.HorizontalDivider(
+            color = tennisColors.cardBorder.copy(alpha = 0.5f),
+        )
+
+        // Row 2: Opponent / Opponents Team
+        ScoreboardSideRow(
+            isWinner = oppWon,
+            winnerColor = tennisColors.warning,
+            winnerContentDescription = winnerCd,
+            scores = if (showPerSetScores) sortedSets.map { it.opponentGames to (it.opponentGames > it.userGames) } else emptyList(),
+            scoreStyle = rowTextStyle.copy(fontFeatureSettings = "tnum"),
+            scoreAccentColor = tennisColors.warning,
+        ) {
+            if (match.formatEnum == MatchFormat.DOUBLES) {
+                val opp1Label = if (useFullNames) {
+                    match.opponentName.ifBlank { "?" }
+                } else {
+                    formatFirstAndLastInitial(match.opponentName, fallback = "?")
+                }
+                val opp2Label = if (useFullNames) {
+                    match.opponent2Name?.takeIf { it.isNotBlank() } ?: "?"
+                } else {
+                    formatFirstAndLastInitial(match.opponent2Name.orEmpty(), fallback = "?")
+                }
+                DoublesSideInline(
+                    firstName = opp1Label,
+                    firstCountry = playerNationalities[match.opponentId],
+                    secondName = opp2Label,
+                    secondCountry = match.opponent2Id?.let { playerNationalities[it] },
+                    textStyle = rowTextStyle,
+                    fontWeight = row2Weight,
+                    textColor = row2Color,
+                    compactFlag = compactFlag,
+                )
+            } else {
+                PlayerWithFlagInline(
+                    name = match.opponentName,
+                    countryCode = playerNationalities[match.opponentId],
+                    textStyle = rowTextStyle,
+                    fontWeight = row2Weight,
+                    textColor = row2Color,
+                    compactFlag = compactFlag,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ScoreboardSideRow(
+    isWinner: Boolean,
+    winnerColor: Color,
+    winnerContentDescription: String,
+    scores: List<Pair<Long, Boolean>>,
+    scoreStyle: TextStyle,
+    scoreAccentColor: Color,
+    content: @Composable () -> Unit,
+) {
+    val tennisColors = LocalTennisColors.current
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Box(
+            modifier = Modifier
+                .width(3.dp)
+                .height(18.dp)
+                .clip(CircleShape)
+                .background(if (isWinner) winnerColor else Color.Transparent)
+                .then(
+                    if (isWinner) {
+                        Modifier.semantics { contentDescription = winnerContentDescription }
+                    } else {
+                        Modifier
+                    }
+                ),
+        )
+        Box(modifier = Modifier.weight(1f)) {
+            content()
+        }
+        if (scores.isNotEmpty()) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                scores.forEach { (games, wonSet) ->
+                    Text(
+                        text = games.toString(),
+                        style = scoreStyle,
+                        fontWeight = if (wonSet) FontWeight.Bold else FontWeight.Medium,
+                        color = if (wonSet) scoreAccentColor else tennisColors.textMuted,
+                        textAlign = TextAlign.Center,
+                        maxLines = 1,
+                        modifier = Modifier.width(if (games >= 10L) 24.dp else 18.dp),
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DoublesSideInline(
+    firstName: String,
+    firstCountry: String?,
+    secondName: String,
+    secondCountry: String?,
+    textStyle: TextStyle,
+    fontWeight: FontWeight,
+    textColor: Color,
+    compactFlag: Boolean,
+) {
+    val tennisColors = LocalTennisColors.current
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(5.dp),
+    ) {
+        PlayerWithFlagInline(
+            name = firstName,
+            countryCode = firstCountry,
+            textStyle = textStyle,
+            fontWeight = fontWeight,
+            textColor = textColor,
+            compactFlag = compactFlag,
+            modifier = Modifier.weight(1f, fill = false),
+        )
+        Text(
+            text = "/",
+            style = textStyle,
+            fontWeight = FontWeight.Medium,
+            color = tennisColors.textMuted,
+        )
+        PlayerWithFlagInline(
+            name = secondName,
+            countryCode = secondCountry,
+            textStyle = textStyle,
+            fontWeight = fontWeight,
+            textColor = textColor,
+            compactFlag = compactFlag,
+            modifier = Modifier.weight(1f, fill = false),
+        )
     }
 }
 
@@ -556,23 +657,6 @@ private fun PlayerWithFlagInline(
             color = textColor,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-        )
-    }
-}
-
-@Composable
-private fun VsPill(label: String) {
-    val tennisColors = LocalTennisColors.current
-    Surface(
-        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.75f),
-        shape = CircleShape,
-    ) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelSmall,
-            fontWeight = FontWeight.Bold,
-            color = tennisColors.textMuted,
-            modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
         )
     }
 }
@@ -615,7 +699,7 @@ fun MatchSummaryCard(
     ) {
         Column(
             modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -652,14 +736,7 @@ fun MatchSummaryCard(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f, fill = false),
                     )
-                    if (match.rating != null) {
-                        Text(
-                            text = ratingEmoji(match.rating),
-                            style = MaterialTheme.typography.bodyMedium,
-                        )
-                    }
                 }
                 Spacer(modifier = Modifier.width(8.dp))
                 ResultBadge(match.resultEnum)
@@ -670,6 +747,7 @@ fun MatchSummaryCard(
                 userDisplayName = userDisplayName,
                 userNationality = userNationality,
                 playerNationalities = playerNationalities,
+                showPerSetScores = true,
             )
 
             Row(
@@ -686,20 +764,23 @@ fun MatchSummaryCard(
                         TieBreakBadge(compact = true)
                     }
                 }
-                Spacer(modifier = Modifier.width(10.dp))
-                Text(
-                    text = match.scoreSummary,
-                    style = MaterialTheme.typography.titleMedium.copy(
-                        fontSize = 18.sp,
-                        letterSpacing = 0.4.sp,
-                    ),
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    textAlign = TextAlign.End,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f, fill = false),
-                )
+                if (match.sets.isEmpty()) {
+                    Text(
+                        text = match.scoreSummary,
+                        style = MaterialTheme.typography.titleMedium.copy(
+                            fontSize = 16.sp,
+                            fontFeatureSettings = "tnum",
+                        ),
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        textAlign = TextAlign.End,
+                    )
+                } else if (match.rating != null) {
+                    Text(
+                        text = ratingEmoji(match.rating),
+                        style = MaterialTheme.typography.bodyLarge,
+                    )
+                }
             }
         }
     }
