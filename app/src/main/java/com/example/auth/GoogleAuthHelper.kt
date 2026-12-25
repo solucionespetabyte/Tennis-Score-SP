@@ -121,7 +121,7 @@ fun onGoogleSignInClicked(
                 onAuthError(context.getString(R.string.auth_error_unexpected_credential))
             }
         } catch (e: GetCredentialCancellationException) {
-            Log.w("Auth", "Google Sign-In flow cancelled or dismissed: ${e.message}", e)
+            Log.w("Auth", "Google Sign-In flow cancelled or dismissed")
             onAuthCancelled()
         } catch (e: CancellationException) {
             throw e
@@ -147,7 +147,7 @@ fun signOut(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                Log.w("Auth", "Failed to clear credential state: ${e.message}")
+                Log.w("Auth", "Failed to clear credential state")
             } finally {
                 Firebase.auth.signOut()
                 onSignOutComplete()
@@ -187,7 +187,7 @@ suspend fun deleteFirebaseAccountWithCleanup(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                Log.w("Auth", "Failed to clear credential state after delete: ${e.message}")
+                Log.w("Auth", "Failed to clear credential state after delete")
             }
             applyAppLanguage(AppLanguage.SYSTEM)
             Firebase.auth.signOut()
@@ -240,7 +240,7 @@ suspend fun reauthenticateAndDeleteFirebaseAccount(
             return AccountDeletionOutcome.Error(context.getString(R.string.auth_error_unexpected_credential))
         }
     } catch (e: GetCredentialCancellationException) {
-        Log.w("Auth", "Google re-authentication cancelled: ${e.message}", e)
+        Log.w("Auth", "Google re-authentication cancelled")
         return AccountDeletionOutcome.Cancelled
     } catch (e: CancellationException) {
         throw e
@@ -277,7 +277,7 @@ suspend fun reauthenticateAndDeleteFirebaseAccount(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                Log.w("Auth", "Failed to clear credential state after delete: ${e.message}")
+                Log.w("Auth", "Failed to clear credential state after delete")
             }
             applyAppLanguage(AppLanguage.SYSTEM)
             Firebase.auth.signOut()

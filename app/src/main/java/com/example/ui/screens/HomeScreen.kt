@@ -36,6 +36,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.data.model.MatchRecord
@@ -160,7 +161,7 @@ fun HomeScreen(
                                 style = MaterialTheme.typography.titleLarge,
                                 fontWeight = FontWeight.Bold,
                             )
-                            Row(horizontalArrangement = Arrangement.spacedBy(18.dp)) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                                 RecordStatItem(
                                     label = stringResource(R.string.home_matches),
                                     value = summary.totalMatches.toString(),
@@ -178,6 +179,8 @@ fun HomeScreen(
                                 )
                             }
                         }
+
+                        Spacer(modifier = Modifier.width(12.dp))
 
                         WinRateCircularChart(winRatePercent = summary.winRatePercent)
                     }
@@ -307,6 +310,8 @@ private fun RecordStatItem(
             style = MaterialTheme.typography.labelMedium,
             fontWeight = FontWeight.Bold,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
         )
     }
 }
@@ -328,6 +333,9 @@ private fun SectionHeaderRow(
             text = title,
             style = MaterialTheme.typography.titleLarge,
             fontWeight = FontWeight.Bold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
         )
         ExpressiveTextButton(
             onClick = onAction,

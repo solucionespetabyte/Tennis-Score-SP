@@ -10,7 +10,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -33,6 +33,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -195,6 +196,7 @@ fun RecentlyDeletedScreen(
                                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         )
                                     }
+                                    Spacer(modifier = Modifier.width(8.dp))
                                     Row(
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -214,7 +216,9 @@ fun RecentlyDeletedScreen(
                                         onClick = { onRestoreMatch(match.id) },
                                         restingRadius = 18.dp,
                                         pressedRadius = 12.dp,
-                                        modifier = Modifier.height(40.dp),
+                                        modifier = Modifier
+                                            .minimumInteractiveComponentSize()
+                                            .heightIn(min = 44.dp),
                                     ) {
                                         Icon(Icons.Rounded.RestoreFromTrash, contentDescription = null, modifier = Modifier.size(16.dp))
                                         Spacer(modifier = Modifier.width(6.dp))
@@ -256,13 +260,11 @@ fun RecentlyDeletedScreen(
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.spacedBy(7.dp),
                                     ) {
-                                        if (!opp.nationality.isNullOrBlank()) {
-                                            NationalityFlagBadge(
-                                                countryCode = opp.nationality,
-                                                compact = true,
-                                                decorative = true,
-                                            )
-                                        }
+                                        NationalityFlagBadge(
+                                            countryCode = opp.nationality,
+                                            compact = true,
+                                            decorative = true,
+                                        )
                                         Text(
                                             text = opp.fullName,
                                             style = MaterialTheme.typography.titleMedium,
@@ -286,7 +288,9 @@ fun RecentlyDeletedScreen(
                                         onClick = { onRestoreOpponent(opp.id) },
                                         restingRadius = 18.dp,
                                         pressedRadius = 12.dp,
-                                        modifier = Modifier.height(40.dp),
+                                        modifier = Modifier
+                                            .minimumInteractiveComponentSize()
+                                            .heightIn(min = 44.dp),
                                     ) {
                                         Icon(Icons.Rounded.RestoreFromTrash, contentDescription = null, modifier = Modifier.size(16.dp))
                                         Spacer(modifier = Modifier.width(6.dp))

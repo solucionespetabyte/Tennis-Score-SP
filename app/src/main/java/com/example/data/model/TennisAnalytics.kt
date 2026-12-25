@@ -40,6 +40,13 @@ data class PeriodActivity(
     val wins: Int,
 )
 
+data class CurrentYearComparison(
+    val year: Int,
+    val currentYearSummary: RecordSummary,
+    val allTimeSummary: RecordSummary,
+    val deltaPercent: Int,
+)
+
 data class AdvancedAnalytics(
     val summary: RecordSummary,
     val recentForm: List<MatchResult>,
@@ -54,6 +61,7 @@ data class AdvancedAnalytics(
     val averageDurationMinutes: Int,
     val monthlyActivity: List<PeriodActivity>,
     val yearlyActivity: List<PeriodActivity>,
+    val currentYearComparison: CurrentYearComparison? = null,
 )
 
 object TennisAnalytics {
@@ -157,6 +165,7 @@ object TennisAnalytics {
         matches: List<MatchRecord>,
         opponents: List<Opponent>,
         locale: Locale = Locale.getDefault(),
+        currentYear: Int = Calendar.getInstance().get(Calendar.YEAR),
     ): AdvancedAnalytics {
         val active = matches.filter { !it.archived }.sortedByDescending { it.matchDateMillis }
         val summary = computeRecordSummary(active)
@@ -244,11 +253,23 @@ object TennisAnalytics {
             yearBuckets.getOrPut(yKey) { mutableListOf() }.add(m)
         }
 
-        val monthlyActivity = monthBuckets.entries.take(6).map { (label, list) ->
+        val monthlyActivity = monthBuckets.entries.map { (label, list) ->
             PeriodActivity(label, list.size, list.count { it.resultEnum == MatchResult.WON })
         }
-        val yearlyActivity = yearBuckets.entries.take(5).map { (label, list) ->
+        val yearlyActivity = yearBuckets.entries.map { (label, list) ->
             PeriodActivity(label, list.size, list.count { it.resultEnum == MatchResult.WON })
+        }
+        val currentYearMatches = yearBuckets[currentYear.toString()].orEmpty()
+        val currentYearComparison = if (yearBuckets.size > 2 && currentYearMatches.isNotEmpty()) {
+            val yearSummary = computeRecordSummary(currentYearMatches)
+            CurrentYearComparison(
+                year = currentYear,
+                currentYearSummary = yearSummary,
+                allTimeSummary = summary,
+                deltaPercent = yearSummary.winRatePercent - summary.winRatePercent,
+            )
+        } else {
+            null
         }
 
         return AdvancedAnalytics(
@@ -265,6 +286,7 @@ object TennisAnalytics {
             averageDurationMinutes = avgDuration,
             monthlyActivity = monthlyActivity,
             yearlyActivity = yearlyActivity,
+            currentYearComparison = currentYearComparison,
         )
     }
 }

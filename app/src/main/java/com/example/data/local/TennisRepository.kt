@@ -34,6 +34,7 @@ sealed class TennisDomainException(
     class OpponentRequired : TennisDomainException(R.string.match_validation_opponent, "Opponent required")
     class DoublesDuplicatePlayer : TennisDomainException(R.string.match_validation_doubles_duplicate, "Each player in doubles can only be selected once")
     class InvalidSets : TennisDomainException(R.string.match_validation_sets, "Between 1 and $MAX_SETS_PER_MATCH sets allowed")
+    class EmptySetScore : TennisDomainException(R.string.error_empty_set_score, "Set score cannot be 0-0")
     class InvalidMatchDate : TennisDomainException(R.string.error_invalid_match_date, "Valid match date required")
     class InvalidDuration : TennisDomainException(R.string.error_invalid_duration, "Duration must be between 1 and 600 minutes")
     class InvalidRating : TennisDomainException(R.string.error_invalid_rating, "Rating must be 1..5")
@@ -286,6 +287,7 @@ class TennisRepository(
         val uid = requireUserId()
         if (opponentId.isBlank() || opponentName.isBlank()) throw TennisDomainException.OpponentRequired()
         if (sets.isEmpty() || sets.size > MAX_SETS_PER_MATCH) throw TennisDomainException.InvalidSets()
+        if (sets.any { it.userGames == 0L && it.opponentGames == 0L }) throw TennisDomainException.EmptySetScore()
         if (matchDateMillis <= 0L) throw TennisDomainException.InvalidMatchDate()
         if (durationMinutes !in 1L..600L) throw TennisDomainException.InvalidDuration()
         if (rating != null && rating !in 1L..5L) throw TennisDomainException.InvalidRating()
@@ -378,6 +380,7 @@ class TennisRepository(
             throw TennisDomainException.OpponentRequired()
         }
         if (sets.isEmpty() || sets.size > MAX_SETS_PER_MATCH) throw TennisDomainException.InvalidSets()
+        if (sets.any { it.userGames == 0L && it.opponentGames == 0L }) throw TennisDomainException.EmptySetScore()
         if (matchDateMillis <= 0L) throw TennisDomainException.InvalidMatchDate()
         if (durationMinutes !in 1L..600L) throw TennisDomainException.InvalidDuration()
         if (rating != null && rating !in 1L..5L) throw TennisDomainException.InvalidRating()
@@ -488,15 +491,6 @@ class TennisRepository(
         require(matchId.isNotBlank())
         dao.deleteMatchPermanently(uid, matchId)
         Result.success(Unit)
-    } catch (e: CancellationException) {
-        throw e
-    } catch (e: Exception) {
-        Result.failure(e)
-    }
-
-    suspend fun deleteAllUserData(): Result<Unit> = try {
-        val uid = requireUserId()
-        deleteAllUserDataForUid(uid)
     } catch (e: CancellationException) {
         throw e
     } catch (e: Exception) {

@@ -82,10 +82,10 @@
     <string name="opponent_last_name">Last Name (Optional)</string>
     <string name="opponent_club">Club (Optional)</string>
     <string name="opponent_nationality">Nationality (Optional)</string>
-    <string name="nationality_not_set">No nationality (Generic flag)</string>
+    <string name="nationality_not_set">No nationality (UN flag)</string>
     <string name="nationality_picker_title">Select Nationality</string>
     <string name="nationality_search_hint">Search country…</string>
-    <string name="nationality_none_option">None (White flag)</string>
+    <string name="nationality_none_option">None (UN flag)</string>
     <string name="nationality_empty_search">No matching countries</string>
     <string name="opponent_notes_title">Notes</string>
     <string name="opponent_notes_hint">e.g. Strong forehand, weak backhand, avoid cross-court rallies…</string>
@@ -112,7 +112,6 @@
     <string name="match_select_player">Select player…</string>
     <string name="match_select_or_search_player">Search or select player…</string>
     <string name="match_player_search_hint">Quick search name or club…</string>
-    <string name="match_player_picker_count">%1$d players</string>
     <string name="match_player_no_results">No players match \"%1$s\"</string>
     <string name="match_player_create_named">+ Create \"%1$s\"</string>
     <string name="match_player_selected">Selected</string>
@@ -125,7 +124,6 @@
     <string name="match_set_n">Set %1$d</string>
     <string name="match_you">You</string>
     <string name="match_team_you">Your Team</string>
-    <string name="match_vs_label">vs</string>
     <string name="match_opponent_short">Opp</string>
     <string name="match_add_set">Add Set</string>
     <string name="match_sets_max_reached">Max 5 sets reached</string>
@@ -155,6 +153,9 @@
     <string name="match_validation_doubles">Please select your teammate and both opponents.</string>
     <string name="match_validation_doubles_duplicate">Each player in doubles can only be selected once.</string>
     <string name="match_validation_sets">Add at least one set with a score.</string>
+    <string name="match_validation_empty_set_single">Set %1$d has no score (0-0). Enter a score or remove this set before saving.</string>
+    <string name="match_validation_empty_set_multiple">Sets %1$s have no score (0-0). Enter scores or remove them before saving.</string>
+    <string name="match_set_no_score_badge">No score</string>
     <string name="match_discard_title">Discard unsaved match?</string>
     <string name="match_discard_message">You have unsaved changes for this match. Do you want to discard them and leave?</string>
     <string name="match_discard_confirm">Discard</string>
@@ -166,6 +167,14 @@
     <string name="matches_tab_active">Active</string>
     <string name="matches_tab_archived">Archived</string>
     <string name="matches_filter_all">All</string>
+    <string name="matches_filters_label">Filters</string>
+    <string name="matches_filters_show">Show filters</string>
+    <string name="matches_filters_hide">Hide filters</string>
+    <string name="matches_search_show">Show search</string>
+    <string name="matches_search_hide">Hide search</string>
+    <string name="matches_sort_newest">↓ Date</string>
+    <string name="matches_sort_oldest">↑ Date</string>
+    <string name="matches_sort_duration">↓ Duration</string>
     <string name="matches_empty_title">No matching matches</string>
     <string name="matches_empty_subtitle">Try clearing filters or record a new match.</string>
     <string name="matches_archive">Archive</string>
@@ -180,6 +189,10 @@
     <string name="match_detail_sets">Set Breakdown</string>
     <string name="match_detail_duration_min">%1$d min</string>
     <string name="match_detail_share">Share</string>
+    <string name="match_share_tiebreak_suffix"> (Tie-Break)</string>
+    <string name="match_share_score">Score: %1$s</string>
+    <string name="match_share_surface">Surface: %1$s · %2$d min · %3$s</string>
+    <string name="match_share_location">Location: %1$s</string>
     <string name="match_share_error">No app available to share this match.</string>
     <string name="match_detail_edit">Edit</string>
     <string name="match_detail_delete">Delete</string>
@@ -201,6 +214,14 @@
     <string name="stats_avg_duration">Avg Duration</string>
     <string name="stats_monthly_activity">Monthly Activity</string>
     <string name="stats_yearly_activity">Yearly Activity</string>
+    <string name="stats_show_all">Show all (%1$d)</string>
+    <string name="stats_show_less">Show less</string>
+    <string name="stats_year_comparison_title">%1$d vs All-Time Win Rate</string>
+    <string name="stats_current_year_label">Year %1$d</string>
+    <string name="stats_all_time_label">All-Time</string>
+    <string name="stats_vs_all_time_delta_up">+%1$d%% vs all-time</string>
+    <string name="stats_vs_all_time_delta_down">%1$d%% vs all-time</string>
+    <string name="stats_vs_all_time_delta_even">Same as all-time</string>
     <string name="stats_no_data">Not enough data yet</string>
 
     <!-- Profile & Settings Screen -->
@@ -304,6 +325,7 @@
     <string name="error_invalid_duration">Duration must be between 1 and 600 minutes.</string>
     <string name="error_invalid_rating">Rating must be between 1 and 5.</string>
     <string name="error_record_wrong_account">This record belongs to a different account.</string>
+    <string name="error_empty_set_score">One or more sets have no score (0-0). Enter scores or remove empty sets.</string>
     <string name="error_generic_operation">Operation could not be completed. Please try again.</string>
 
     <!-- Accessibility -->
@@ -323,6 +345,6 @@
     <string name="cd_run_backup_action">Run %1$s</string>
     <string name="cd_select_nationality">Select nationality</string>
     <string name="cd_clear_nationality">Clear nationality</string>
-    <string name="cd_generic_flag">No nationality flag</string>
+    <string name="cd_generic_flag">United Nations flag</string>
     <string name="cd_winner_indicator">Winner</string>
 </resources>

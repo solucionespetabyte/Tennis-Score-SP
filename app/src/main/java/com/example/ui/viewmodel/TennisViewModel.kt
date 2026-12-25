@@ -144,10 +144,6 @@ class TennisViewModel(
         _statusBanner.value = UiBannerMessage.Text(message)
     }
 
-    fun showStatusResource(@StringRes resId: Int) {
-        _statusBanner.value = UiBannerMessage.Resource(resId)
-    }
-
     fun clearStatusBanner() {
         _statusBanner.value = null
     }

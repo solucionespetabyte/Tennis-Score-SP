@@ -1,6 +1,7 @@
 package com.example.ui.components
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -9,7 +10,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
@@ -17,14 +17,12 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Flag
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
@@ -47,8 +45,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -81,7 +80,6 @@ fun NationalityFlagBadge(
     val genericCd = stringResource(R.string.cd_generic_flag)
 
     val emojiSize = if (compact) 15.sp else 18.sp
-    val iconSize = if (compact) 15.dp else 18.dp
 
     val semanticsModifier = if (decorative) {
         Modifier
@@ -99,13 +97,16 @@ fun NationalityFlagBadge(
             modifier = modifier.then(semanticsModifier),
         )
     } else {
-        Icon(
-            imageVector = Icons.Outlined.Flag,
+        val flagWidth = if (compact) 18.dp else 21.dp
+        val flagHeight = if (compact) 12.dp else 14.dp
+        Image(
+            painter = painterResource(R.drawable.ic_flag_un),
             contentDescription = null,
-            tint = Color(0xFF9CA3AF),
+            contentScale = ContentScale.Crop,
             modifier = modifier
                 .then(semanticsModifier)
-                .size(iconSize),
+                .size(width = flagWidth, height = flagHeight)
+                .clip(RoundedCornerShape(2.dp)),
         )
     }
 }
@@ -188,10 +189,7 @@ fun NationalityDropdownField(
                 if (normalized != null) {
                     IconButton(
                         onClick = { onSelect(null) },
-                        modifier = Modifier
-                            .minimumInteractiveComponentSize()
-                            .size(36.dp)
-                            .testTag("${testTag}_clear"),
+                        modifier = Modifier.testTag("${testTag}_clear"),
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.Close,

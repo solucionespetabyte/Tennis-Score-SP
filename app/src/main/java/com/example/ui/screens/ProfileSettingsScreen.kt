@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -57,6 +58,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -412,6 +414,7 @@ fun ProfileSettingsScreen(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
+                                .heightIn(min = 48.dp)
                                 .expressivePress(ageInteraction, pressedScale = 0.98f)
                                 .clip(RoundedCornerShape(12.dp))
                                 .clickable(
@@ -1053,7 +1056,8 @@ private fun <T> SettingsSegmentedBar(
                     shape = segShape,
                     modifier = Modifier
                         .weight(1f)
-                        .height(40.dp)
+                        .minimumInteractiveComponentSize()
+                        .height(42.dp)
                         .expressivePress(segInteraction, pressedScale = 0.95f)
                         .clip(segShape)
                         .semantics { this.selected = isSelected }
@@ -1093,6 +1097,7 @@ private fun AboutLinkRow(
     Row(
         modifier = modifier
             .fillMaxWidth()
+            .heightIn(min = 48.dp)
             .expressivePress(interactionSource, pressedScale = 0.98f)
             .clip(RoundedCornerShape(10.dp))
             .clickable(
@@ -1111,7 +1116,11 @@ private fun AboutLinkRow(
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.Bold,
             color = MaterialTheme.colorScheme.onSurface,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
         )
+        Spacer(modifier = Modifier.width(8.dp))
         Icon(
             imageVector = Icons.AutoMirrored.Rounded.OpenInNew,
             contentDescription = null,

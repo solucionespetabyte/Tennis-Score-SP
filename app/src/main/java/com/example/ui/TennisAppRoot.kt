@@ -56,7 +56,6 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.example.R
-import com.example.auth.AccountDeletionOutcome
 import com.example.auth.deleteFirebaseAccountWithCleanup
 import com.example.auth.reauthenticateAndDeleteFirebaseAccount
 import com.example.auth.signOut
@@ -313,13 +312,18 @@ fun TennisAppAuthenticatedRoot(
                 },
                 containerColor = MaterialTheme.colorScheme.background,
             ) { innerPadding ->
+                val contentInsets = if (useNavRail && showChromeNav) {
+                    WindowInsets.safeDrawing.only(WindowInsetsSides.End + WindowInsetsSides.Bottom)
+                } else {
+                    WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)
+                }
                 NavHost(
                     navController = navController,
                     startDestination = BottomTab.HOME.route,
                     modifier = Modifier
                         .fillMaxSize()
                         .padding(innerPadding)
-                        .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)),
+                        .windowInsetsPadding(contentInsets),
                 ) {
                     composable(BottomTab.HOME.route) {
                         HomeScreen(

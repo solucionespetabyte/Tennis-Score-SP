@@ -55,8 +55,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
+import com.example.data.model.CourtSurface
 import com.example.data.model.MatchFormat
 import com.example.data.model.MatchRecord
+import com.example.data.model.MatchResult
 import com.example.ui.components.ExpressiveButton
 import com.example.ui.components.ExpressiveConfirmDialog
 import com.example.ui.components.ExpressiveOutlinedButton
@@ -107,13 +109,38 @@ fun MatchDetailScreen(
                                 } else {
                                     "$userDisplayName vs ${match.opponentName}"
                                 }
-                                val tbText = if (match.decidedByTieBreak) " (Tie-Break)" else ""
+                                val resultLabel = when (match.resultEnum) {
+                                    MatchResult.WON -> context.getString(R.string.result_won)
+                                    MatchResult.LOST -> context.getString(R.string.result_lost)
+                                    MatchResult.TIED -> context.getString(R.string.result_tied)
+                                    MatchResult.INCOMPLETE -> context.getString(R.string.result_incomplete)
+                                }
+                                val surfaceLabel = when (match.surfaceEnum) {
+                                    CourtSurface.HARD -> context.getString(R.string.surface_hard)
+                                    CourtSurface.CLAY -> context.getString(R.string.surface_clay)
+                                    CourtSurface.GRASS -> context.getString(R.string.surface_grass)
+                                    CourtSurface.OTHER -> context.getString(R.string.surface_other)
+                                }
+                                val tbText = if (match.decidedByTieBreak) {
+                                    context.getString(R.string.match_share_tiebreak_suffix)
+                                } else {
+                                    ""
+                                }
                                 val shareText = buildString {
-                                    appendLine("TennisScoreSP · ${match.resultEnum.name}$tbText")
+                                    appendLine("TennisScoreSP · $resultLabel$tbText")
                                     appendLine(titleLine)
-                                    appendLine("Score: ${match.scoreSummary}")
-                                    appendLine("Surface: ${match.surfaceEnum.name} · ${match.durationMinutes} min · ${formatMatchDateTime(match.matchDateMillis, appLocale)}")
-                                    if (!match.location.isNullOrBlank()) appendLine("Location: ${match.location}")
+                                    appendLine(context.getString(R.string.match_share_score, match.scoreSummary))
+                                    appendLine(
+                                        context.getString(
+                                            R.string.match_share_surface,
+                                            surfaceLabel,
+                                            match.durationMinutes.toInt(),
+                                            formatMatchDateTime(match.matchDateMillis, appLocale),
+                                        )
+                                    )
+                                    if (!match.location.isNullOrBlank()) {
+                                        appendLine(context.getString(R.string.match_share_location, match.location))
+                                    }
                                 }
                                 val sendIntent = Intent(Intent.ACTION_SEND).apply {
                                     type = "text/plain"
@@ -210,25 +237,34 @@ fun MatchDetailScreen(
 
                             HorizontalDivider(color = tennisColors.cardBorder)
 
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(16.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp),
                             ) {
-                                Icon(Icons.Rounded.CalendarToday, contentDescription = null, modifier = Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                                Text(
-                                    text = formatMatchDateTime(match.matchDateMillis, appLocale),
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Icon(Icons.Rounded.Schedule, contentDescription = null, modifier = Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                                Text(
-                                    text = stringResource(R.string.match_detail_duration_min, match.durationMinutes.toInt()),
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                ) {
+                                    Icon(Icons.Rounded.CalendarToday, contentDescription = null, modifier = Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Text(
+                                        text = formatMatchDateTime(match.matchDateMillis, appLocale),
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                ) {
+                                    Icon(Icons.Rounded.Schedule, contentDescription = null, modifier = Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Text(
+                                        text = stringResource(R.string.match_detail_duration_min, match.durationMinutes.toInt()),
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
                             }
 
                             if (!match.location.isNullOrBlank()) {

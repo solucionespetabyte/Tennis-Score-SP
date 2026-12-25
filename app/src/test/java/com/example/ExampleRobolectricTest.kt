@@ -27,6 +27,7 @@ import com.example.data.model.MatchFormat
 import com.example.data.model.MatchRecord
 import com.example.data.model.MatchResult
 import com.example.data.model.MatchSetItem
+import com.example.data.model.TennisAnalytics
 import com.example.data.model.countryCodeToFlagEmoji
 import com.example.data.model.countryDisplayName
 import com.example.data.model.formatFirstAndLastInitial
@@ -36,6 +37,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -1034,4 +1036,139 @@ class ExampleRobolectricTest {
             db.close()
         }
     }
+
+    @Test
+    fun `empty set score exception maps to localized error resource`() {
+        assertEquals(
+            R.string.error_empty_set_score,
+            resolveTennisErrorResId(
+                TennisDomainException.EmptySetScore(),
+                R.string.error_save_match,
+            ),
+        )
+
+        val singleZeroSet = listOf(MatchSetItem(1L, 0L, 0L))
+        val mixedWithZeroSets = listOf(
+            MatchSetItem(1L, 6L, 1L),
+            MatchSetItem(2L, 0L, 0L),
+            MatchSetItem(3L, 0L, 0L),
+        )
+        val validSets = listOf(
+            MatchSetItem(1L, 6L, 4L),
+            MatchSetItem(2L, 7L, 5L),
+        )
+        assertTrue(singleZeroSet.any { it.userGames == 0L && it.opponentGames == 0L })
+        assertTrue(mixedWithZeroSets.any { it.userGames == 0L && it.opponentGames == 0L })
+        assertFalse(validSets.any { it.userGames == 0L && it.opponentGames == 0L })
+    }
+
+    @Test
+    fun `analytics returns all monthly and yearly entries and computes current year comparison`() {
+        fun matchOn(id: String, year: Int, month: Int, result: MatchResult): MatchRecord {
+            val cal = java.util.Calendar.getInstance().apply {
+                clear()
+                set(year, month, 15, 10, 0, 0)
+            }
+            return MatchRecord(
+                id = id,
+                userId = "u1",
+                opponentId = "opp-1",
+                opponentName = "Rival",
+                opponentClub = null,
+                teammateId = null,
+                teammateName = null,
+                opponent2Id = null,
+                opponent2Name = null,
+                sport = "TENNIS",
+                format = MatchFormat.SINGLES.name,
+                surface = CourtSurface.HARD.name,
+                matchDateMillis = cal.timeInMillis,
+                durationMinutes = 60L,
+                location = null,
+                result = result.name,
+                decidedByTieBreak = false,
+                sets = listOf(MatchSetItem(1L, 6L, 4L)),
+                notes = null,
+                rating = 4L,
+                archived = false,
+                createdAtMillis = cal.timeInMillis,
+                updatedAtMillis = cal.timeInMillis,
+            )
+        }
+
+        // 10 distinct years (2017..2026) and 8 distinct months in 2026
+        val matches = mutableListOf<MatchRecord>()
+        for (year in 2017..2025) {
+            matches.add(matchOn("y-$year", year, java.util.Calendar.JUNE, MatchResult.LOST))
+        }
+        // In 2026: 8 months, all WON (100% win rate in 2026 vs 8/17 = 47% all-time)
+        for (month in 0..7) {
+            matches.add(matchOn("m-2026-$month", 2026, month, MatchResult.WON))
+        }
+
+        val analytics = TennisAnalytics.computeAdvancedAnalytics(
+            matches = matches,
+            opponents = emptyList(),
+            locale = java.util.Locale.ENGLISH,
+            currentYear = 2026,
+        )
+
+        assertEquals(10, analytics.yearlyActivity.size)
+        assertEquals(17, analytics.monthlyActivity.size)
+
+        val comparison = analytics.currentYearComparison
+        assertNotNull(comparison)
+        assertEquals(2026, comparison!!.year)
+        assertEquals(100, comparison.currentYearSummary.winRatePercent)
+        assertEquals(47, comparison.allTimeSummary.winRatePercent)
+        assertEquals(53, comparison.deltaPercent)
+    }
+
+    @Test
+    fun `analytics omits current year comparison when two or fewer years exist`() {
+        fun matchOn(id: String, year: Int, result: MatchResult): MatchRecord {
+            val cal = java.util.Calendar.getInstance().apply {
+                clear()
+                set(year, java.util.Calendar.MAY, 10, 10, 0, 0)
+            }
+            return MatchRecord(
+                id = id,
+                userId = "u1",
+                opponentId = "opp-1",
+                opponentName = "Rival",
+                opponentClub = null,
+                teammateId = null,
+                teammateName = null,
+                opponent2Id = null,
+                opponent2Name = null,
+                sport = "TENNIS",
+                format = MatchFormat.SINGLES.name,
+                surface = CourtSurface.CLAY.name,
+                matchDateMillis = cal.timeInMillis,
+                durationMinutes = 45L,
+                location = null,
+                result = result.name,
+                decidedByTieBreak = false,
+                sets = listOf(MatchSetItem(1L, 6L, 3L)),
+                notes = null,
+                rating = 3L,
+                archived = false,
+                createdAtMillis = cal.timeInMillis,
+                updatedAtMillis = cal.timeInMillis,
+            )
+        }
+
+        val twoYears = listOf(
+            matchOn("a", 2025, MatchResult.LOST),
+            matchOn("b", 2026, MatchResult.WON),
+        )
+        val analytics = TennisAnalytics.computeAdvancedAnalytics(
+            matches = twoYears,
+            opponents = emptyList(),
+            locale = java.util.Locale.ENGLISH,
+            currentYear = 2026,
+        )
+        assertNull(analytics.currentYearComparison)
+    }
 }
+

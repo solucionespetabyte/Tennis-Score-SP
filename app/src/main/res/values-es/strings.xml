@@ -82,10 +82,10 @@
     <string name="opponent_last_name">Apellido (Opcional)</string>
     <string name="opponent_club">Club (Opcional)</string>
     <string name="opponent_nationality">Nacionalidad (Opcional)</string>
-    <string name="nationality_not_set">Sin nacionalidad (Bandera blanca)</string>
+    <string name="nationality_not_set">Sin nacionalidad (Bandera ONU)</string>
     <string name="nationality_picker_title">Seleccionar nacionalidad</string>
     <string name="nationality_search_hint">Buscar país…</string>
-    <string name="nationality_none_option">Ninguna (Bandera blanca)</string>
+    <string name="nationality_none_option">Ninguna (Bandera ONU)</string>
     <string name="nationality_empty_search">No se encontraron países</string>
     <string name="opponent_notes_title">Notas</string>
     <string name="opponent_notes_hint">ej. Derecha fuerte, revés débil, evitar peloteos cruzados…</string>
@@ -112,7 +112,6 @@
     <string name="match_select_player">Seleccionar jugador…</string>
     <string name="match_select_or_search_player">Buscar o elegir jugador…</string>
     <string name="match_player_search_hint">Búsqueda rápida por nombre o club…</string>
-    <string name="match_player_picker_count">%1$d jugadores</string>
     <string name="match_player_no_results">Sin resultados para \"%1$s\"</string>
     <string name="match_player_create_named">+ Crear \"%1$s\"</string>
     <string name="match_player_selected">Seleccionado</string>
@@ -125,7 +124,6 @@
     <string name="match_set_n">Set %1$d</string>
     <string name="match_you">Tú</string>
     <string name="match_team_you">Tu Equipo</string>
-    <string name="match_vs_label">vs</string>
     <string name="match_opponent_short">Rival</string>
     <string name="match_add_set">Agregar Set</string>
     <string name="match_sets_max_reached">Máximo 5 sets alcanzados</string>
@@ -155,6 +153,9 @@
     <string name="match_validation_doubles">Selecciona tu compañero y ambos rivales.</string>
     <string name="match_validation_doubles_duplicate">No puedes seleccionar el mismo jugador más de una vez en dobles.</string>
     <string name="match_validation_sets">Agrega al menos un set con marcador.</string>
+    <string name="match_validation_empty_set_single">El set %1$d no tiene resultado (0-0). Ingresa un marcador o elimínalo antes de guardar.</string>
+    <string name="match_validation_empty_set_multiple">Los sets %1$s no tienen resultado (0-0). Ingresa un marcador o elimínalos antes de guardar.</string>
+    <string name="match_set_no_score_badge">Sin resultado</string>
     <string name="match_discard_title">¿Descartar cambios?</string>
     <string name="match_discard_message">Tienes cambios sin guardar en este partido. ¿Deseas descartarlos y salir?</string>
     <string name="match_discard_confirm">Descartar</string>
@@ -166,6 +167,14 @@
     <string name="matches_tab_active">Activos</string>
     <string name="matches_tab_archived">Archivados</string>
     <string name="matches_filter_all">Todos</string>
+    <string name="matches_filters_label">Filtros</string>
+    <string name="matches_filters_show">Mostrar filtros</string>
+    <string name="matches_filters_hide">Ocultar filtros</string>
+    <string name="matches_search_show">Mostrar búsqueda</string>
+    <string name="matches_search_hide">Ocultar búsqueda</string>
+    <string name="matches_sort_newest">↓ Fecha</string>
+    <string name="matches_sort_oldest">↑ Fecha</string>
+    <string name="matches_sort_duration">↓ Duración</string>
     <string name="matches_empty_title">Sin partidos</string>
     <string name="matches_empty_subtitle">Prueba ajustar los filtros o registra un nuevo partido.</string>
     <string name="matches_archive">Archivar</string>
@@ -180,6 +189,10 @@
     <string name="match_detail_sets">Marcador por Set</string>
     <string name="match_detail_duration_min">%1$d min</string>
     <string name="match_detail_share">Compartir</string>
+    <string name="match_share_tiebreak_suffix"> (Tie-Break)</string>
+    <string name="match_share_score">Marcador: %1$s</string>
+    <string name="match_share_surface">Superficie: %1$s · %2$d min · %3$s</string>
+    <string name="match_share_location">Ubicación: %1$s</string>
     <string name="match_share_error">No hay una aplicación disponible para compartir este partido.</string>
     <string name="match_detail_edit">Editar</string>
     <string name="match_detail_delete">Eliminar</string>
@@ -201,6 +214,14 @@
     <string name="stats_avg_duration">Duración Promedio</string>
     <string name="stats_monthly_activity">Actividad Mensual</string>
     <string name="stats_yearly_activity">Actividad Anual</string>
+    <string name="stats_show_all">Ver todos (%1$d)</string>
+    <string name="stats_show_less">Ver menos</string>
+    <string name="stats_year_comparison_title">%% Victorias %1$d vs Histórico</string>
+    <string name="stats_current_year_label">Año %1$d</string>
+    <string name="stats_all_time_label">Histórico</string>
+    <string name="stats_vs_all_time_delta_up">+%1$d%% vs histórico</string>
+    <string name="stats_vs_all_time_delta_down">%1$d%% vs histórico</string>
+    <string name="stats_vs_all_time_delta_even">Igual al histórico</string>
     <string name="stats_no_data">Aún sin datos suficientes</string>
 
     <!-- Profile & Settings Screen -->
@@ -304,6 +325,7 @@
     <string name="error_invalid_duration">La duración debe estar entre 1 y 600 minutos.</string>
     <string name="error_invalid_rating">La calificación debe estar entre 1 y 5.</string>
     <string name="error_record_wrong_account">Este registro pertenece a otra cuenta.</string>
+    <string name="error_empty_set_score">Uno o más sets no tienen resultado (0-0). Ingresa un marcador o elimina los sets vacíos.</string>
     <string name="error_generic_operation">No se pudo completar la operación. Inténtalo de nuevo.</string>
 
     <!-- Accessibility -->
@@ -323,6 +345,6 @@
     <string name="cd_run_backup_action">Ejecutar %1$s</string>
     <string name="cd_select_nationality">Seleccionar nacionalidad</string>
     <string name="cd_clear_nationality">Quitar nacionalidad</string>
-    <string name="cd_generic_flag">Bandera sin nacionalidad</string>
+    <string name="cd_generic_flag">Bandera de las Naciones Unidas</string>
     <string name="cd_winner_indicator">Ganador</string>
 </resources>

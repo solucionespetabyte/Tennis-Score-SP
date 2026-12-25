@@ -262,6 +262,7 @@ fun AddEditMatchScreen(
     var showDatePicker by rememberSaveable { mutableStateOf(false) }
     var showTimePicker by rememberSaveable { mutableStateOf(false) }
     var showDiscardConfirm by rememberSaveable { mutableStateOf(false) }
+    var attemptedSave by rememberSaveable { mutableStateOf(false) }
     var inlineDialogTarget by rememberSaveable { mutableStateOf<InlineTarget?>(null) }
     var inlineInitialName by rememberSaveable { mutableStateOf("") }
     var errorMsg by remember { mutableStateOf<String?>(null) }
@@ -587,7 +588,18 @@ fun AddEditMatchScreen(
                             ResultBadge(autoResult)
                         }
 
+                        val emptySetIndices = sets.mapIndexedNotNull { idx, item ->
+                            if (item.userGames == 0L && item.opponentGames == 0L) idx + 1 else null
+                        }
+                        LaunchedEffect(emptySetIndices) {
+                            if (emptySetIndices.isEmpty() && attemptedSave) {
+                                attemptedSave = false
+                                errorMsg = null
+                            }
+                        }
+
                         sets.forEachIndexed { index, setItem ->
+                            val isEmptySet = setItem.userGames == 0L && setItem.opponentGames == 0L
                             SetScoreStepperRow(
                                 setNumber = index + 1,
                                 userLabel = if (format == MatchFormat.DOUBLES) stringResource(R.string.match_team_you) else stringResource(R.string.match_you),
@@ -595,6 +607,7 @@ fun AddEditMatchScreen(
                                 userGames = setItem.userGames,
                                 oppGames = setItem.opponentGames,
                                 canRemove = sets.size > 1,
+                                showMissingScoreWarning = attemptedSave && isEmptySet,
                                 onUserGamesChange = { newVal ->
                                     sets[index] = setItem.copy(userGames = newVal.coerceIn(0L, MAX_POINTS_PER_SET))
                                 },
@@ -1024,6 +1037,21 @@ fun AddEditMatchScreen(
                             errorMsg = errSets
                             return@ExpressiveButton
                         }
+                        val emptySetNumbers = sets.mapIndexedNotNull { idx, item ->
+                            if (item.userGames == 0L && item.opponentGames == 0L) idx + 1 else null
+                        }
+                        if (emptySetNumbers.isNotEmpty()) {
+                            attemptedSave = true
+                            errorMsg = if (emptySetNumbers.size == 1) {
+                                context.getString(R.string.match_validation_empty_set_single, emptySetNumbers.first())
+                            } else {
+                                context.getString(
+                                    R.string.match_validation_empty_set_multiple,
+                                    emptySetNumbers.joinToString(", "),
+                                )
+                            }
+                            return@ExpressiveButton
+                        }
                         val finalDuration = if (durationPreset > 0L) {
                             durationPreset
                         } else {
@@ -1331,7 +1359,7 @@ private fun PlayerSelectorRow(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    if (!selectedPlayer?.nationality.isNullOrBlank()) {
+                    if (hasSelection) {
                         NationalityFlagBadge(
                             countryCode = selectedPlayer?.nationality,
                             compact = true,
@@ -1432,30 +1460,14 @@ private fun PlayerSelectorRow(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    Text(
+                        text = label,
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f),
-                    ) {
-                        Text(
-                            text = label,
-                            style = MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.Bold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                        Surface(
-                            color = MaterialTheme.colorScheme.surfaceVariant,
-                            shape = CircleShape,
-                        ) {
-                            Text(
-                                text = stringResource(R.string.match_player_picker_count, players.size),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = tennisColors.textMuted,
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                            )
-                        }
-                    }
+                    )
                     ExpressiveTextButton(
                         onClick = {
                             val prefill = searchQuery.trim()
@@ -1640,13 +1652,11 @@ private fun PlayerSelectorRow(
                                             verticalAlignment = Alignment.CenterVertically,
                                             horizontalArrangement = Arrangement.spacedBy(6.dp),
                                         ) {
-                                            if (!player.nationality.isNullOrBlank()) {
-                                                NationalityFlagBadge(
-                                                    countryCode = player.nationality,
-                                                    compact = true,
-                                                    decorative = true,
-                                                )
-                                            }
+                                            NationalityFlagBadge(
+                                                countryCode = player.nationality,
+                                                compact = true,
+                                                decorative = true,
+                                            )
                                             Text(
                                                 text = player.fullName,
                                                 style = MaterialTheme.typography.bodyLarge,
@@ -1707,6 +1717,7 @@ private fun SetScoreStepperRow(
     userGames: Long,
     oppGames: Long,
     canRemove: Boolean,
+    showMissingScoreWarning: Boolean = false,
     onUserGamesChange: (Long) -> Unit,
     onOppGamesChange: (Long) -> Unit,
     onRemove: () -> Unit,
@@ -1716,10 +1727,19 @@ private fun SetScoreStepperRow(
     val oppLeading = oppGames > userGames
 
     Surface(
-        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+        color = if (showMissingScoreWarning) {
+            tennisColors.warningSoft.copy(alpha = 0.45f)
+        } else {
+            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)
+        },
         shape = RoundedCornerShape(18.dp),
-        border = BorderStroke(1.dp, tennisColors.cardBorder.copy(alpha = 0.65f)),
-        modifier = Modifier.fillMaxWidth(),
+        border = BorderStroke(
+            width = if (showMissingScoreWarning) 1.5.dp else 1.dp,
+            color = if (showMissingScoreWarning) tennisColors.warning else tennisColors.cardBorder.copy(alpha = 0.65f),
+        ),
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("set_card_$setNumber"),
     ) {
         Column(
             modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
@@ -1730,13 +1750,38 @@ private fun SetScoreStepperRow(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(
-                    text = stringResource(R.string.match_set_n, setNumber),
-                    style = MaterialTheme.typography.labelLarge,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(vertical = if (canRemove) 0.dp else 4.dp),
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Text(
+                        text = stringResource(R.string.match_set_n, setNumber),
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.Bold,
+                        color = if (showMissingScoreWarning) {
+                            tennisColors.warning
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        },
+                        modifier = Modifier.padding(vertical = if (canRemove) 0.dp else 4.dp),
+                    )
+                    if (showMissingScoreWarning) {
+                        Surface(
+                            color = tennisColors.warningSoft,
+                            shape = CircleShape,
+                        ) {
+                            Text(
+                                text = stringResource(R.string.match_set_no_score_badge),
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = tennisColors.warning,
+                                modifier = Modifier
+                                    .padding(horizontal = 8.dp, vertical = 2.dp)
+                                    .testTag("set_${setNumber}_warning_badge"),
+                            )
+                        }
+                    }
+                }
                 if (canRemove) {
                     IconButton(
                         onClick = onRemove,

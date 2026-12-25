@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -21,6 +22,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
@@ -30,7 +32,10 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -38,13 +43,16 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.data.model.AdvancedAnalytics
 import com.example.data.model.CourtSurface
+import com.example.data.model.CurrentYearComparison
 import com.example.data.model.MatchResult
 import com.example.data.model.PeriodActivity
 import com.example.data.model.SurfacePerformance
+import com.example.ui.components.ExpressiveTextButton
 import com.example.ui.components.WinRateCircularChart
 import com.example.ui.components.expressivePress
 import com.example.ui.components.rememberExpressiveShape
@@ -92,20 +100,31 @@ fun StatsScreen(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
                             Text(
                                 text = stringResource(R.string.stats_overview),
                                 style = MaterialTheme.typography.titleLarge,
                                 fontWeight = FontWeight.Bold,
                             )
-                            Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                                 StatMiniBlock(stringResource(R.string.home_matches), analytics.summary.totalMatches.toString())
                                 StatMiniBlock(stringResource(R.string.home_wins), analytics.summary.wins.toString(), tennisColors.success)
                                 StatMiniBlock(stringResource(R.string.home_losses), analytics.summary.losses.toString(), tennisColors.warning)
                             }
                         }
+                        Spacer(modifier = Modifier.width(12.dp))
                         WinRateCircularChart(winRatePercent = analytics.summary.winRatePercent)
                     }
+                }
+            }
+
+            // Current Year vs All-Time Win Rate (shown when > 2 years of data exist)
+            analytics.currentYearComparison?.let { comparison ->
+                item {
+                    YearVsAllTimeComparisonCard(comparison = comparison)
                 }
             }
 
@@ -273,6 +292,8 @@ fun StatsScreen(
                     ActivityBreakdownCard(
                         title = stringResource(R.string.stats_monthly_activity),
                         items = analytics.monthlyActivity,
+                        initialCollapsedCount = 6,
+                        stateKey = "monthly_activity_expanded",
                     )
                 }
             }
@@ -281,6 +302,8 @@ fun StatsScreen(
                     ActivityBreakdownCard(
                         title = stringResource(R.string.stats_yearly_activity),
                         items = analytics.yearlyActivity,
+                        initialCollapsedCount = 12,
+                        stateKey = "yearly_activity_expanded",
                     )
                 }
             }
@@ -436,20 +459,25 @@ private fun AnalyticsOpponentRow(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Column {
+            Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = label,
                     style = MaterialTheme.typography.labelSmall,
                     fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
                 Text(
                     text = name,
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
+            Spacer(modifier = Modifier.width(12.dp))
             Text(
                 text = detail,
                 style = MaterialTheme.typography.labelLarge,
@@ -461,12 +489,181 @@ private fun AnalyticsOpponentRow(
 }
 
 @Composable
+private fun YearVsAllTimeComparisonCard(comparison: CurrentYearComparison) {
+    val tennisColors = LocalTennisColors.current
+    val delta = comparison.deltaPercent
+    val (deltaBg, deltaFg, deltaText) = when {
+        delta > 0 -> Triple(
+            tennisColors.successSoft,
+            tennisColors.success,
+            stringResource(R.string.stats_vs_all_time_delta_up, delta),
+        )
+        delta < 0 -> Triple(
+            tennisColors.warningSoft,
+            tennisColors.warning,
+            stringResource(R.string.stats_vs_all_time_delta_down, delta),
+        )
+        else -> Triple(
+            MaterialTheme.colorScheme.surfaceVariant,
+            MaterialTheme.colorScheme.onSurfaceVariant,
+            stringResource(R.string.stats_vs_all_time_delta_even),
+        )
+    }
+
+    val yearFraction by animateFloatAsState(
+        targetValue = (comparison.currentYearSummary.winRatePercent.coerceIn(0, 100) / 100f),
+        animationSpec = tween(550),
+        label = "year_win_rate_bar",
+    )
+    val allTimeFraction by animateFloatAsState(
+        targetValue = (comparison.allTimeSummary.winRatePercent.coerceIn(0, 100) / 100f),
+        animationSpec = tween(550),
+        label = "all_time_win_rate_bar",
+    )
+
+    Surface(
+        color = MaterialTheme.colorScheme.surface,
+        shape = RoundedCornerShape(28.dp),
+        border = BorderStroke(1.dp, tennisColors.cardBorder),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(
+            modifier = Modifier.padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = stringResource(R.string.stats_year_comparison_title, comparison.year),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.weight(1f),
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Surface(
+                    color = deltaBg,
+                    shape = CircleShape,
+                ) {
+                    Text(
+                        text = deltaText,
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = deltaFg,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                        maxLines = 1,
+                    )
+                }
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                ComparisonColumn(
+                    label = stringResource(R.string.stats_current_year_label, comparison.year),
+                    winRatePercent = comparison.currentYearSummary.winRatePercent,
+                    wins = comparison.currentYearSummary.wins,
+                    losses = comparison.currentYearSummary.losses,
+                    totalMatches = comparison.currentYearSummary.totalMatches,
+                    fraction = yearFraction,
+                    barColor = tennisColors.success,
+                    modifier = Modifier.weight(1f),
+                )
+                ComparisonColumn(
+                    label = stringResource(R.string.stats_all_time_label),
+                    winRatePercent = comparison.allTimeSummary.winRatePercent,
+                    wins = comparison.allTimeSummary.wins,
+                    losses = comparison.allTimeSummary.losses,
+                    totalMatches = comparison.allTimeSummary.totalMatches,
+                    fraction = allTimeFraction,
+                    barColor = tennisColors.chartBar,
+                    modifier = Modifier.weight(1f),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ComparisonColumn(
+    label: String,
+    winRatePercent: Int,
+    wins: Int,
+    losses: Int,
+    totalMatches: Int,
+    fraction: Float,
+    barColor: Color,
+    modifier: Modifier = Modifier,
+) {
+    Surface(
+        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+        shape = RoundedCornerShape(18.dp),
+        modifier = modifier,
+    ) {
+        Column(
+            modifier = Modifier.padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                text = "$winRatePercent%",
+                style = MaterialTheme.typography.headlineMedium.copy(fontFeatureSettings = "tnum"),
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(8.dp)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.surfaceVariant),
+            ) {
+                if (fraction > 0f) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth(fraction)
+                            .fillMaxHeight()
+                            .clip(CircleShape)
+                            .background(barColor),
+                    )
+                }
+            }
+            Text(
+                text = "${wins}W - ${losses}L · $totalMatches",
+                style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
+
+@Composable
 private fun ActivityBreakdownCard(
     title: String,
     items: List<PeriodActivity>,
+    initialCollapsedCount: Int? = null,
+    stateKey: String = title,
 ) {
     val tennisColors = LocalTennisColors.current
     val maxMatches = (items.maxOfOrNull { it.matches } ?: 1).coerceAtLeast(1)
+    var expanded by rememberSaveable(stateKey) { mutableStateOf(false) }
+    val canCollapse = initialCollapsedCount != null && items.size > initialCollapsedCount
+    val visibleItems = if (canCollapse && !expanded) items.take(initialCollapsedCount) else items
 
     Surface(
         color = MaterialTheme.colorScheme.surface,
@@ -478,12 +675,33 @@ private fun ActivityBreakdownCard(
             modifier = Modifier.padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold,
-            )
-            items.forEach { period ->
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
+                if (canCollapse) {
+                    ExpressiveTextButton(onClick = { expanded = !expanded }) {
+                        Text(
+                            text = if (expanded) {
+                                stringResource(R.string.stats_show_less)
+                            } else {
+                                stringResource(R.string.stats_show_all, items.size)
+                            },
+                            fontWeight = FontWeight.Bold,
+                        )
+                    }
+                }
+            }
+            visibleItems.forEach { period ->
                 val fraction = (period.matches.toFloat() / maxMatches.toFloat()).coerceIn(0.08f, 1f)
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -495,7 +713,7 @@ private fun ActivityBreakdownCard(
                         style = MaterialTheme.typography.labelMedium,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.widthIn(min = 70.dp),
+                        modifier = Modifier.widthIn(min = 72.dp),
                     )
                     Box(
                         modifier = Modifier
@@ -514,7 +732,7 @@ private fun ActivityBreakdownCard(
                     }
                     Text(
                         text = "${period.matches} (${period.wins}W)",
-                        style = MaterialTheme.typography.labelMedium,
+                        style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onSurface,
                     )

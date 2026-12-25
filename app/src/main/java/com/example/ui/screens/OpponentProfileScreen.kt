@@ -165,7 +165,10 @@ fun OpponentProfileScreen(
                                         color = tennisColors.onTennisGreen,
                                     )
                                 }
-                                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Column(
+                                    modifier = Modifier.weight(1f),
+                                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                                ) {
                                     Text(
                                         text = opponent.fullName,
                                         style = MaterialTheme.typography.headlineMedium,
@@ -233,15 +236,17 @@ fun OpponentProfileScreen(
                             }
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
+                                horizontalArrangement = Arrangement.spacedBy(16.dp),
                             ) {
                                 MetricCell(
-                                    stringResource(R.string.opponent_last_match),
-                                    h2h.lastMatchMillis?.let { formatMatchDate(it, appLocale) } ?: "-",
+                                    label = stringResource(R.string.opponent_last_match),
+                                    value = h2h.lastMatchMillis?.let { formatMatchDate(it, appLocale) } ?: "-",
+                                    modifier = Modifier.weight(1f),
                                 )
                                 MetricCell(
-                                    stringResource(R.string.opponent_current_streak),
-                                    h2h.currentStreakLabel,
+                                    label = stringResource(R.string.opponent_current_streak),
+                                    value = h2h.currentStreakLabel,
+                                    modifier = Modifier.weight(1f),
                                 )
                             }
                         }
@@ -344,8 +349,12 @@ private fun MetricCell(
     label: String,
     value: String,
     valueColor: androidx.compose.ui.graphics.Color = MaterialTheme.colorScheme.onSurface,
+    modifier: Modifier = Modifier,
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+    Column(
+        modifier = modifier,
+        verticalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
         Text(
             text = value,
             style = MaterialTheme.typography.titleLarge,
