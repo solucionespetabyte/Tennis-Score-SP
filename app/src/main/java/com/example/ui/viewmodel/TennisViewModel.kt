@@ -5,6 +5,7 @@ import android.util.Log
 import androidx.annotation.StringRes
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.BuildConfig
 import com.example.R
 import com.example.data.local.BackupExportBundle
 import com.example.data.local.TennisBackupPayload
@@ -15,6 +16,7 @@ import com.example.data.model.AppLanguage
 import com.example.data.model.AppTheme
 import com.example.data.model.CourtSurface
 import com.example.data.model.DominantHand
+import com.example.data.model.LightColorTheme
 import com.example.data.model.MatchFormat
 import com.example.data.model.MatchRecord
 import com.example.data.model.MatchResult
@@ -63,7 +65,7 @@ class TennisViewModel(
         .map<UserProfile?, UiState<UserProfile?>> { UiState.Success(it) }
         .catch { error ->
             if (error is CancellationException) throw error
-            Log.w(TAG, "Error observing profile", error)
+            logWarn("Error observing profile", error)
             emit(UiState.Error(resolveTennisErrorResId(error, R.string.error_load_profile)))
         }
         .stateIn(
@@ -76,7 +78,7 @@ class TennisViewModel(
         .map<List<Opponent>, UiState<List<Opponent>>> { UiState.Success(it) }
         .catch { error ->
             if (error is CancellationException) throw error
-            Log.w(TAG, "Error observing opponents", error)
+            logWarn("Error observing opponents", error)
             emit(UiState.Error(resolveTennisErrorResId(error, R.string.error_load_players)))
         }
         .stateIn(
@@ -97,7 +99,7 @@ class TennisViewModel(
         .map<List<MatchRecord>, UiState<List<MatchRecord>>> { UiState.Success(it) }
         .catch { error ->
             if (error is CancellationException) throw error
-            Log.w(TAG, "Error observing matches", error)
+            logWarn("Error observing matches", error)
             emit(UiState.Error(resolveTennisErrorResId(error, R.string.error_load_matches)))
         }
         .stateIn(
@@ -354,16 +356,17 @@ class TennisViewModel(
                     try {
                         repository.restoreUserSnapshot(dbSnapshot)
                     } catch (e: Exception) {
-                        Log.w(TAG, "Failed to restore DB snapshot during rollback", e)
+                        logWarn("Failed to restore DB snapshot during rollback", e)
                     }
                 }
                 if (prefsSnapshot != null) {
                     try {
                         prefsStore.setTheme(prefsSnapshot.theme)
+                        prefsStore.setLightColorTheme(prefsSnapshot.lightColorTheme)
                         prefsStore.setLanguage(prefsSnapshot.language)
                         prefsStore.setDefaultSurface(prefsSnapshot.defaultSurface)
                     } catch (e: Exception) {
-                        Log.w(TAG, "Failed to restore preferences during rollback", e)
+                        logWarn("Failed to restore preferences during rollback", e)
                     }
                 }
             }
@@ -389,9 +392,11 @@ class TennisViewModel(
         nationality: String? = null,
         language: AppLanguage,
         theme: AppTheme,
+        lightColorTheme: LightColorTheme,
         defaultSurface: CourtSurface,
     ): Result<Unit> {
         prefsStore.setTheme(theme)
+        prefsStore.setLightColorTheme(lightColorTheme)
         prefsStore.setLanguage(language)
         prefsStore.setDefaultSurface(defaultSurface)
         val res = repository.updateUserProfile(
@@ -451,6 +456,14 @@ class TennisViewModel(
             _statusBanner.value = UiBannerMessage.Resource(R.string.backup_import_error)
         }
         return res
+    }
+
+    private fun logWarn(message: String, error: Throwable? = null) {
+        if (BuildConfig.DEBUG && error != null) {
+            Log.w(TAG, message, error)
+        } else {
+            Log.w(TAG, message)
+        }
     }
 
     private companion object {

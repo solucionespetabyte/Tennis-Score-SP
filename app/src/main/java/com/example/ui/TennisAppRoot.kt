@@ -64,6 +64,7 @@ import com.example.data.local.TennisRepository
 import com.example.data.model.AppLanguage
 import com.example.data.model.AppTheme
 import com.example.data.model.CourtSurface
+import com.example.data.model.LightColorTheme
 import com.example.data.preferences.AppPreferencesStore
 import com.example.ui.components.BottomTab
 import com.example.ui.components.TennisBottomBar
@@ -125,6 +126,7 @@ fun TennisAppAuthenticatedRoot(
     firebaseUser: FirebaseUser,
     prefsStore: AppPreferencesStore,
     currentTheme: AppTheme,
+    currentLightColorTheme: LightColorTheme,
     currentLanguage: AppLanguage,
     currentDefaultSurface: CourtSurface,
     onPrepareAuthTransition: () -> Unit,
@@ -466,22 +468,26 @@ fun TennisAppAuthenticatedRoot(
                             fallbackEmail = email,
                             avatarUrl = avatarUrl,
                             currentTheme = currentTheme,
+                            currentLightColorTheme = currentLightColorTheme,
                             currentLanguage = currentLanguage,
                             currentDefaultSurface = currentDefaultSurface,
                             recentlyDeletedCount = deletedMatches.size + deletedOpponents.size,
                             onBack = { navController.popBackStack() },
                             onOpenRecentlyDeleted = { navController.navigate(ROUTE_RECENTLY_DELETED) },
-                            onSave = { name, age, hand, nationality, language, theme, defaultSurface ->
-                                viewModel.updateProfileAndSettings(
+                            onSave = { name, age, hand, nationality, language, theme, lightColorTheme, defaultSurface ->
+                                val result = viewModel.updateProfileAndSettings(
                                     name = name,
                                     age = age,
                                     dominantHand = hand,
                                     nationality = nationality,
                                     language = language,
                                     theme = theme,
+                                    lightColorTheme = lightColorTheme,
                                     defaultSurface = defaultSurface,
                                 )
-                                navController.popBackStack()
+                                if (result.isSuccess) {
+                                    viewModel.showStatusMessage(context.getString(R.string.profile_save_success))
+                                }
                             },
                             onSignOut = {
                                 onPrepareAuthTransition()

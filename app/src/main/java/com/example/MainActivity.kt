@@ -85,7 +85,10 @@ fun TennisScoreSPApp(prefsStore: AppPreferencesStore? = null) {
         onDispose { Firebase.auth.removeAuthStateListener(listener) }
     }
 
-    TennisScoreSPTheme(darkTheme = darkTheme) {
+    TennisScoreSPTheme(
+        darkTheme = darkTheme,
+        lightColorTheme = localPrefs.lightColorTheme,
+    ) {
         val user = currentUser
         if (user == null) {
             AuthScreen(
@@ -101,6 +104,7 @@ fun TennisScoreSPApp(prefsStore: AppPreferencesStore? = null) {
                     firebaseUser = user,
                     prefsStore = resolvedPrefsStore,
                     currentTheme = localPrefs.theme,
+                    currentLightColorTheme = localPrefs.lightColorTheme,
                     currentLanguage = localPrefs.language,
                     currentDefaultSurface = localPrefs.defaultSurface,
                     onPrepareAuthTransition = { suppressAutoSignIn = true },

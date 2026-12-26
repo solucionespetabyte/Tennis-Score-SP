@@ -167,7 +167,6 @@
     <string name="matches_tab_active">Active</string>
     <string name="matches_tab_archived">Archived</string>
     <string name="matches_filter_all">All</string>
-    <string name="matches_filters_label">Filters</string>
     <string name="matches_filters_show">Show filters</string>
     <string name="matches_filters_hide">Hide filters</string>
     <string name="matches_search_show">Show search</string>
@@ -245,6 +244,9 @@
     <string name="profile_theme_system">System</string>
     <string name="profile_theme_light">Light</string>
     <string name="profile_theme_dark">Dark</string>
+    <string name="profile_light_theme_label">Light color theme</string>
+    <string name="profile_light_theme_helper">Applies in Light mode (or System light). Dark mode uses the default Material Design dark theme.</string>
+    <string name="light_theme_aqua_splash">Aqua Splash</string>
     <string name="profile_lang_system">Automatic</string>
     <string name="profile_lang_helper">Automatic follows the device language. Unsupported device languages use English.</string>
     <string name="profile_lang_en">English</string>
@@ -271,6 +273,7 @@
     <string name="profile_support_subject">TennisScoreSP Support</string>
     <string name="profile_version">Version %1$s</string>
     <string name="profile_save">Save Preferences</string>
+    <string name="profile_save_success">Preferences saved</string>
     <string name="profile_sign_out">Sign Out</string>
     <string name="profile_delete_account">Delete Account and Data</string>
     <string name="profile_deleting_account">Deleting account…</string>

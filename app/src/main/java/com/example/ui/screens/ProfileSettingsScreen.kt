@@ -16,6 +16,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -96,6 +98,7 @@ import com.example.data.model.AppLanguage
 import com.example.data.model.AppTheme
 import com.example.data.model.CourtSurface
 import com.example.data.model.DominantHand
+import com.example.data.model.LightColorTheme
 import com.example.data.model.UserProfile
 import com.example.ui.components.ExpressiveButton
 import com.example.ui.components.ExpressiveConfirmDialog
@@ -105,6 +108,8 @@ import com.example.ui.components.NationalityDropdownField
 import com.example.ui.components.expressiveEffectSpring
 import com.example.ui.components.expressivePress
 import com.example.ui.components.rememberExpressiveShape
+import com.example.ui.theme.LightThemePalette
+import com.example.ui.theme.LightThemePalettes
 import com.example.ui.theme.LocalTennisColors
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -127,6 +132,7 @@ fun ProfileSettingsScreen(
     fallbackEmail: String,
     avatarUrl: String?,
     currentTheme: AppTheme,
+    currentLightColorTheme: LightColorTheme,
     currentLanguage: AppLanguage,
     currentDefaultSurface: CourtSurface,
     recentlyDeletedCount: Int,
@@ -139,6 +145,7 @@ fun ProfileSettingsScreen(
         nationality: String?,
         language: AppLanguage,
         theme: AppTheme,
+        lightColorTheme: LightColorTheme,
         defaultSurface: CourtSurface,
     ) -> Unit,
     onSignOut: () -> Unit,
@@ -163,6 +170,7 @@ fun ProfileSettingsScreen(
     var nationality by remember(profile) { mutableStateOf(profile?.nationality) }
     var language by remember(currentLanguage) { mutableStateOf(currentLanguage) }
     var theme by remember(currentTheme) { mutableStateOf(currentTheme) }
+    var lightColorTheme by remember(currentLightColorTheme) { mutableStateOf(currentLightColorTheme) }
     var defaultSurface by remember(currentDefaultSurface) { mutableStateOf(currentDefaultSurface) }
 
     var showAgeDialog by remember { mutableStateOf(false) }
@@ -279,7 +287,7 @@ fun ProfileSettingsScreen(
         ) {
             Column(
                 modifier = Modifier
-                    .widthIn(max = 580.dp)
+                    .widthIn(max = 600.dp)
                     .fillMaxWidth()
                     .fillMaxHeight()
                     .verticalScroll(rememberScrollState())
@@ -506,18 +514,39 @@ fun ProfileSettingsScreen(
 
                 // APPEARANCE
                 SettingsSectionBlock(title = stringResource(R.string.profile_section_appearance)) {
-                    SettingsSegmentedBar(
-                        options = AppTheme.entries,
-                        selected = theme,
-                        labelFor = { option ->
-                            when (option) {
-                                AppTheme.SYSTEM -> stringResource(R.string.profile_theme_system)
-                                AppTheme.LIGHT -> stringResource(R.string.profile_theme_light)
-                                AppTheme.DARK -> stringResource(R.string.profile_theme_dark)
-                            }
-                        },
-                        onSelect = { theme = it },
-                    )
+                    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                        SettingsSegmentedBar(
+                            options = AppTheme.entries,
+                            selected = theme,
+                            labelFor = { option ->
+                                when (option) {
+                                    AppTheme.SYSTEM -> stringResource(R.string.profile_theme_system)
+                                    AppTheme.LIGHT -> stringResource(R.string.profile_theme_light)
+                                    AppTheme.DARK -> stringResource(R.string.profile_theme_dark)
+                                }
+                            },
+                            onSelect = { theme = it },
+                        )
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text(
+                                text = stringResource(R.string.profile_light_theme_label),
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            LightColorThemeSelector(
+                                palettes = LightThemePalettes,
+                                selected = lightColorTheme,
+                                enabled = theme != AppTheme.DARK,
+                                onSelect = { lightColorTheme = it },
+                            )
+                            Text(
+                                text = stringResource(R.string.profile_light_theme_helper),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = tennisColors.textMuted,
+                            )
+                        }
+                    }
                 }
 
                 // MATCH DEFAULTS
@@ -715,7 +744,7 @@ fun ProfileSettingsScreen(
                             isSaving = true
                             scope.launch {
                                 val cleanName = name.trim().ifBlank { fallbackName }
-                                onSave(cleanName, age, hand, nationality, language, theme, defaultSurface)
+                                onSave(cleanName, age, hand, nationality, language, theme, lightColorTheme, defaultSurface)
                                 isSaving = false
                             }
                         },
@@ -1078,6 +1107,114 @@ private fun <T> SettingsSegmentedBar(
                             color = segFg,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun LightColorThemeSelector(
+    palettes: List<LightThemePalette>,
+    selected: LightColorTheme,
+    enabled: Boolean,
+    onSelect: (LightColorTheme) -> Unit,
+) {
+    val tennisColors = LocalTennisColors.current
+    FlowRow(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        palettes.forEach { palette ->
+            val isSelected = palette.id == selected
+            val label = stringResource(palette.labelResId)
+            val interactionSource = remember { MutableInteractionSource() }
+            val pressed by interactionSource.collectIsPressedAsState()
+            val shape = rememberExpressiveShape(
+                pressed = pressed,
+                selected = isSelected,
+                restingRadius = 16.dp,
+                selectedRadius = 14.dp,
+                pressedRadius = 10.dp,
+            )
+            Surface(
+                color = if (isSelected && enabled) {
+                    tennisColors.tennisGreenSoft
+                } else {
+                    MaterialTheme.colorScheme.surfaceVariant.copy(alpha = if (enabled) 0.55f else 0.35f)
+                },
+                shape = shape,
+                border = BorderStroke(
+                    width = if (isSelected) 1.5.dp else 1.dp,
+                    color = if (isSelected && enabled) tennisColors.tennisGreen else tennisColors.cardBorder,
+                ),
+                modifier = Modifier
+                    .minimumInteractiveComponentSize()
+                    .expressivePress(interactionSource, pressedScale = if (enabled) 0.96f else 1f)
+                    .clip(shape)
+                    .semantics { this.selected = isSelected }
+                    .clickable(
+                        interactionSource = interactionSource,
+                        indication = null,
+                        enabled = true,
+                        role = Role.RadioButton,
+                        onClickLabel = stringResource(R.string.cd_toggle_option, label),
+                    ) {
+                        onSelect(palette.id)
+                    }
+                    .testTag("light_theme_${palette.id.name.lowercase()}"),
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(18.dp)
+                                .clip(CircleShape)
+                                .background(palette.previewPrimary.copy(alpha = if (enabled) 1f else 0.5f))
+                                .border(1.dp, tennisColors.cardBorder, CircleShape),
+                        )
+                        Box(
+                            modifier = Modifier
+                                .size(14.dp)
+                                .clip(CircleShape)
+                                .background(palette.previewAccent.copy(alpha = if (enabled) 1f else 0.5f))
+                                .border(1.dp, tennisColors.cardBorder, CircleShape),
+                        )
+                        Box(
+                            modifier = Modifier
+                                .size(14.dp)
+                                .clip(CircleShape)
+                                .background(palette.previewSurface.copy(alpha = if (enabled) 1f else 0.5f))
+                                .border(1.dp, tennisColors.cardBorder, CircleShape),
+                        )
+                    }
+                    Text(
+                        text = label,
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
+                        color = if (enabled) {
+                            MaterialTheme.colorScheme.onSurface
+                        } else {
+                            tennisColors.textMuted
+                        },
+                    )
+                    if (isSelected) {
+                        Icon(
+                            imageVector = Icons.Rounded.Check,
+                            contentDescription = null,
+                            tint = if (enabled) MaterialTheme.colorScheme.onPrimaryContainer else tennisColors.textMuted,
+                            modifier = Modifier.size(16.dp),
                         )
                     }
                 }

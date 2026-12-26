@@ -38,6 +38,15 @@ enum class AppTheme {
     }
 }
 
+enum class LightColorTheme {
+    AQUA_SPLASH;
+
+    companion object {
+        fun fromRaw(raw: String?): LightColorTheme =
+            entries.firstOrNull { it.name == raw } ?: AQUA_SPLASH
+    }
+}
+
 enum class MatchFormat {
     SINGLES,
     DOUBLES;
@@ -135,6 +144,18 @@ fun formatFirstAndLastInitial(fullName: String, fallback: String = "?"): String 
     if (parts.size == 1) return first
     val lastInitial = parts.last().first().uppercaseChar()
     return "$first $lastInitial."
+}
+
+private val firstAndLastInitialSuffixRegex = Regex("^(.+?)(\\s+\\p{L}\\.)$")
+
+fun splitFirstAndLastInitialSuffix(formattedName: String): Pair<String, String?> {
+    val trimmed = formattedName.trim()
+    val match = firstAndLastInitialSuffixRegex.matchEntire(trimmed)
+    return if (match != null) {
+        match.groupValues[1] to match.groupValues[2]
+    } else {
+        formattedName to null
+    }
 }
 
 data class MatchRecord(

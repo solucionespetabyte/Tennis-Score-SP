@@ -1,7 +1,6 @@
 package com.example.ui.components
 
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -45,9 +44,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -66,6 +63,8 @@ import com.example.data.model.getLocalizedCountries
 import com.example.data.model.normalizeCountryCode
 import com.example.ui.theme.LocalTennisColors
 import java.text.Normalizer
+
+private const val UN_FLAG_EMOJI = "\uD83C\uDDFA\uD83C\uDDF3"
 
 @Composable
 fun NationalityFlagBadge(
@@ -89,26 +88,12 @@ fun NationalityFlagBadge(
         }
     }
 
-    if (flagEmoji != null) {
-        Text(
-            text = flagEmoji,
-            fontSize = emojiSize,
-            lineHeight = emojiSize,
-            modifier = modifier.then(semanticsModifier),
-        )
-    } else {
-        val flagWidth = if (compact) 18.dp else 21.dp
-        val flagHeight = if (compact) 12.dp else 14.dp
-        Image(
-            painter = painterResource(R.drawable.ic_flag_un),
-            contentDescription = null,
-            contentScale = ContentScale.Crop,
-            modifier = modifier
-                .then(semanticsModifier)
-                .size(width = flagWidth, height = flagHeight)
-                .clip(RoundedCornerShape(2.dp)),
-        )
-    }
+    Text(
+        text = flagEmoji ?: UN_FLAG_EMOJI,
+        fontSize = emojiSize,
+        lineHeight = emojiSize,
+        modifier = modifier.then(semanticsModifier),
+    )
 }
 
 @Composable

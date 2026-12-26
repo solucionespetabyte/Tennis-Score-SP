@@ -105,8 +105,8 @@ fun MatchesScreen(
     var formatFilter by rememberSaveable { mutableStateOf<MatchFormat?>(null) }
     var dateRange by rememberSaveable { mutableStateOf(DateRangeFilter.ALL) }
     var sortMode by rememberSaveable { mutableStateOf(MatchesSort.NEWEST) }
-    var showLandscapeSearch by rememberSaveable { mutableStateOf(false) }
-    var showLandscapeFilters by rememberSaveable { mutableStateOf(false) }
+    var showSearch by rememberSaveable { mutableStateOf(false) }
+    var showFilters by rememberSaveable { mutableStateOf(false) }
     var pendingMatchAction by remember { mutableStateOf<Pair<MatchRecord, PendingMatchAction>?>(null) }
     val activeFilterCount = listOfNotNull(
         surfaceFilter,
@@ -152,7 +152,20 @@ fun MatchesScreen(
         contentAlignment = Alignment.TopCenter,
     ) {
         val isLandscapeCompact = maxWidth > maxHeight || maxHeight < 520.dp
-        val containerMaxWidth = if (isLandscapeCompact) 720.dp else 600.dp
+        val containerMaxWidth = 600.dp
+        val horizontalPadding = 20.dp
+        val nextSortMode: () -> Unit = {
+            sortMode = when (sortMode) {
+                MatchesSort.NEWEST -> MatchesSort.OLDEST
+                MatchesSort.OLDEST -> MatchesSort.DURATION
+                MatchesSort.DURATION -> MatchesSort.NEWEST
+            }
+        }
+        val sortLabel = when (sortMode) {
+            MatchesSort.NEWEST -> stringResource(R.string.matches_sort_newest)
+            MatchesSort.OLDEST -> stringResource(R.string.matches_sort_oldest)
+            MatchesSort.DURATION -> stringResource(R.string.matches_sort_duration)
+        }
 
         Column(
             modifier = Modifier
@@ -162,11 +175,11 @@ fun MatchesScreen(
                 .statusBarsPadding(),
         ) {
             if (isLandscapeCompact) {
-                // Compact single-row landscape header with hide/show toggles for Search & Filters
+                // Compact single-row landscape header
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 6.dp),
+                        .padding(horizontal = horizontalPadding, vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
@@ -177,343 +190,66 @@ fun MatchesScreen(
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
-
-                    // Compact inline Active / Archived pill
-                    Surface(
-                        color = MaterialTheme.colorScheme.surfaceVariant,
-                        shape = RoundedCornerShape(16.dp),
+                    MatchesSegmentedTabs(
+                        showArchived = showArchived,
+                        onSelectArchived = { showArchived = it },
+                        compact = true,
                         modifier = Modifier
                             .weight(1f)
                             .widthIn(max = 260.dp),
-                    ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(3.dp),
-                            horizontalArrangement = Arrangement.spacedBy(3.dp),
-                        ) {
-                            listOf(
-                                false to stringResource(R.string.matches_tab_active),
-                                true to stringResource(R.string.matches_tab_archived),
-                            ).forEach { (archivedTab, label) ->
-                                val isSelected = showArchived == archivedTab
-                                val tabInteraction = remember { MutableInteractionSource() }
-                                val tabPressed by tabInteraction.collectIsPressedAsState()
-                                val tabShape = rememberExpressiveShape(
-                                    pressed = tabPressed,
-                                    selected = isSelected,
-                                    restingRadius = 13.dp,
-                                    selectedRadius = 12.dp,
-                                    pressedRadius = 9.dp,
-                                )
-                                val tabBg by animateColorAsState(
-                                    targetValue = if (isSelected) tennisColors.tennisGreen else Color.Transparent,
-                                    animationSpec = expressiveEffectSpring(),
-                                    label = "matches_land_tab_bg",
-                                )
-                                val tabFg by animateColorAsState(
-                                    targetValue = if (isSelected) tennisColors.onTennisGreen else MaterialTheme.colorScheme.onSurfaceVariant,
-                                    animationSpec = expressiveEffectSpring(),
-                                    label = "matches_land_tab_fg",
-                                )
-                                Surface(
-                                    color = tabBg,
-                                    shape = tabShape,
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .minimumInteractiveComponentSize()
-                                        .height(36.dp)
-                                        .expressivePress(tabInteraction, pressedScale = 0.96f)
-                                        .clip(tabShape)
-                                        .semantics { selected = isSelected }
-                                        .clickable(
-                                            interactionSource = tabInteraction,
-                                            indication = null,
-                                            role = Role.Tab,
-                                            onClickLabel = stringResource(R.string.cd_toggle_option, label),
-                                        ) {
-                                            showArchived = archivedTab
-                                        },
-                                ) {
-                                    Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 6.dp)) {
-                                        Text(
-                                            text = label,
-                                            style = MaterialTheme.typography.labelMedium,
-                                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
-                                            color = tabFg,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis,
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
-
-                    // Search show/hide toggle button
-                    val searchHighlighted = showLandscapeSearch || query.isNotBlank()
-                    IconButton(
-                        onClick = { showLandscapeSearch = !showLandscapeSearch },
-                        modifier = Modifier.testTag("matches_landscape_search_toggle"),
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Surface(
-                                color = if (searchHighlighted) tennisColors.tennisGreen else MaterialTheme.colorScheme.surfaceVariant,
-                                shape = CircleShape,
-                                modifier = Modifier.size(36.dp),
-                            ) {
-                                Box(contentAlignment = Alignment.Center) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.Search,
-                                        contentDescription = stringResource(
-                                            if (showLandscapeSearch) R.string.matches_search_hide else R.string.matches_search_show
-                                        ),
-                                        tint = if (searchHighlighted) tennisColors.onTennisGreen else MaterialTheme.colorScheme.onSurfaceVariant,
-                                        modifier = Modifier.size(18.dp),
-                                    )
-                                }
-                            }
-                            if (query.isNotBlank() && !showLandscapeSearch) {
-                                Box(
-                                    modifier = Modifier
-                                        .align(Alignment.TopEnd)
-                                        .size(8.dp)
-                                        .clip(CircleShape)
-                                        .background(tennisColors.warning),
-                                )
-                            }
-                        }
-                    }
-
-                    // Filters show/hide toggle button
-                    val filtersHighlighted = showLandscapeFilters || activeFilterCount > 0
-                    IconButton(
-                        onClick = { showLandscapeFilters = !showLandscapeFilters },
-                        modifier = Modifier.testTag("matches_landscape_filters_toggle"),
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Surface(
-                                color = if (filtersHighlighted) tennisColors.tennisGreen else MaterialTheme.colorScheme.surfaceVariant,
-                                shape = CircleShape,
-                                modifier = Modifier.size(36.dp),
-                            ) {
-                                Box(contentAlignment = Alignment.Center) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.FilterList,
-                                        contentDescription = stringResource(
-                                            if (showLandscapeFilters) R.string.matches_filters_hide else R.string.matches_filters_show
-                                        ),
-                                        tint = if (filtersHighlighted) tennisColors.onTennisGreen else MaterialTheme.colorScheme.onSurfaceVariant,
-                                        modifier = Modifier.size(18.dp),
-                                    )
-                                }
-                            }
-                            if (activeFilterCount > 0) {
-                                Box(
-                                    modifier = Modifier
-                                        .align(Alignment.TopEnd)
-                                        .size(15.dp)
-                                        .clip(CircleShape)
-                                        .background(tennisColors.warning),
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    Text(
-                                        text = activeFilterCount.toString(),
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = Color.White,
-                                        fontWeight = FontWeight.Bold,
-                                    )
-                                }
-                            }
-                        }
-                    }
-
-                    ExpressiveTextButton(
-                        onClick = {
-                            sortMode = when (sortMode) {
-                                MatchesSort.NEWEST -> MatchesSort.OLDEST
-                                MatchesSort.OLDEST -> MatchesSort.DURATION
-                                MatchesSort.DURATION -> MatchesSort.NEWEST
-                            }
-                        },
-                        colors = ButtonDefaults.textButtonColors(
-                            contentColor = MaterialTheme.colorScheme.onBackground,
-                        ),
-                    ) {
-                        Text(
-                            text = when (sortMode) {
-                                MatchesSort.NEWEST -> stringResource(R.string.matches_sort_newest)
-                                MatchesSort.OLDEST -> stringResource(R.string.matches_sort_oldest)
-                                MatchesSort.DURATION -> stringResource(R.string.matches_sort_duration)
-                            },
-                            fontWeight = FontWeight.Bold,
-                            maxLines = 1,
-                        )
-                    }
-                }
-
-                AnimatedVisibility(visible = showLandscapeSearch) {
-                    OutlinedTextField(
-                        value = query,
-                        onValueChange = { query = it },
-                        placeholder = { Text(stringResource(R.string.matches_search_hint)) },
-                        leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
-                        trailingIcon = {
-                            if (query.isNotEmpty()) {
-                                IconButton(onClick = { query = "" }) {
-                                    Icon(
-                                        Icons.Rounded.Close,
-                                        contentDescription = stringResource(R.string.cd_clear_search),
-                                    )
-                                }
-                            }
-                        },
-                        singleLine = true,
-                        shape = RoundedCornerShape(18.dp),
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedContainerColor = MaterialTheme.colorScheme.surface,
-                            unfocusedContainerColor = MaterialTheme.colorScheme.surface,
-                            unfocusedBorderColor = tennisColors.cardBorder,
-                            focusedBorderColor = MaterialTheme.colorScheme.primary,
-                        ),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp)
-                            .padding(bottom = 6.dp)
-                            .testTag("matches_search_input"),
                     )
-                }
-
-                AnimatedVisibility(visible = showLandscapeFilters) {
-                    MatchesFilterChipsRow(
-                        surfaceFilter = surfaceFilter,
-                        resultFilter = resultFilter,
-                        formatFilter = formatFilter,
-                        dateRange = dateRange,
-                        horizontalPadding = 16.dp,
-                        onClearAll = {
-                            surfaceFilter = null
-                            resultFilter = null
-                            formatFilter = null
-                            dateRange = DateRangeFilter.ALL
-                        },
-                        onSelectSurface = { surfaceFilter = if (surfaceFilter == it) null else it },
-                        onSelectResult = { resultFilter = if (resultFilter == it) null else it },
-                        onSelectFormat = { formatFilter = if (formatFilter == it) null else it },
-                        onSelectDateRange = { dateRange = if (dateRange == it) DateRangeFilter.ALL else it },
-                        modifier = Modifier.padding(bottom = 6.dp),
+                    MatchesHeaderControls(
+                        showSearch = showSearch,
+                        hasQuery = query.isNotBlank(),
+                        onToggleSearch = { showSearch = !showSearch },
+                        showFilters = showFilters,
+                        activeFilterCount = activeFilterCount,
+                        onToggleFilters = { showFilters = !showFilters },
+                        sortLabel = sortLabel,
+                        onCycleSort = nextSortMode,
                     )
                 }
             } else {
-                // Portrait layout (preserved)
+                // Compact portrait header matching landscape hide/show pattern
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 20.dp, vertical = 14.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
+                        .padding(horizontal = horizontalPadding)
+                        .padding(top = 10.dp, bottom = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
                     Text(
                         text = stringResource(R.string.matches_title),
-                        style = MaterialTheme.typography.headlineLarge,
+                        style = MaterialTheme.typography.headlineSmall,
                         fontWeight = FontWeight.Bold,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f),
                     )
-                    ExpressiveTextButton(
-                        onClick = {
-                            sortMode = when (sortMode) {
-                                MatchesSort.NEWEST -> MatchesSort.OLDEST
-                                MatchesSort.OLDEST -> MatchesSort.DURATION
-                                MatchesSort.DURATION -> MatchesSort.NEWEST
-                            }
-                        },
-                        colors = ButtonDefaults.textButtonColors(
-                            contentColor = MaterialTheme.colorScheme.onBackground,
-                        ),
-                    ) {
-                        Text(
-                            text = when (sortMode) {
-                                MatchesSort.NEWEST -> stringResource(R.string.matches_sort_newest)
-                                MatchesSort.OLDEST -> stringResource(R.string.matches_sort_oldest)
-                                MatchesSort.DURATION -> stringResource(R.string.matches_sort_duration)
-                            },
-                            fontWeight = FontWeight.Bold,
-                        )
-                    }
+                    MatchesHeaderControls(
+                        showSearch = showSearch,
+                        hasQuery = query.isNotBlank(),
+                        onToggleSearch = { showSearch = !showSearch },
+                        showFilters = showFilters,
+                        activeFilterCount = activeFilterCount,
+                        onToggleFilters = { showFilters = !showFilters },
+                        sortLabel = sortLabel,
+                        onCycleSort = nextSortMode,
+                    )
                 }
-
-                // Expressive Pill Segmented Tabs (Active / Archived)
-                Surface(
-                    color = MaterialTheme.colorScheme.surfaceVariant,
-                    shape = RoundedCornerShape(20.dp),
+                MatchesSegmentedTabs(
+                    showArchived = showArchived,
+                    onSelectArchived = { showArchived = it },
+                    compact = true,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 20.dp),
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(4.dp),
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
-                    ) {
-                        listOf(
-                            false to stringResource(R.string.matches_tab_active),
-                            true to stringResource(R.string.matches_tab_archived),
-                        ).forEach { (archivedTab, label) ->
-                            val isSelected = showArchived == archivedTab
-                            val tabInteraction = remember { MutableInteractionSource() }
-                            val tabPressed by tabInteraction.collectIsPressedAsState()
-                            val tabShape = rememberExpressiveShape(
-                                pressed = tabPressed,
-                                selected = isSelected,
-                                restingRadius = 16.dp,
-                                selectedRadius = 14.dp,
-                                pressedRadius = 10.dp,
-                            )
-                            val tabBg by animateColorAsState(
-                                targetValue = if (isSelected) tennisColors.tennisGreen else Color.Transparent,
-                                animationSpec = expressiveEffectSpring(),
-                                label = "matches_tab_bg",
-                            )
-                            val tabFg by animateColorAsState(
-                                targetValue = if (isSelected) tennisColors.onTennisGreen else MaterialTheme.colorScheme.onSurfaceVariant,
-                                animationSpec = expressiveEffectSpring(),
-                                label = "matches_tab_fg",
-                            )
-                            Surface(
-                                color = tabBg,
-                                shape = tabShape,
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .minimumInteractiveComponentSize()
-                                    .height(42.dp)
-                                    .expressivePress(tabInteraction, pressedScale = 0.96f)
-                                    .clip(tabShape)
-                                    .semantics { selected = isSelected }
-                                    .clickable(
-                                        interactionSource = tabInteraction,
-                                        indication = null,
-                                        role = Role.Tab,
-                                        onClickLabel = stringResource(R.string.cd_toggle_option, label),
-                                    ) {
-                                        showArchived = archivedTab
-                                    },
-                            ) {
-                                Box(contentAlignment = Alignment.Center) {
-                                    Text(
-                                        text = label,
-                                        style = MaterialTheme.typography.labelLarge,
-                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
-                                        color = tabFg,
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
+                        .padding(horizontal = horizontalPadding)
+                        .padding(bottom = 8.dp),
+                )
+            }
 
+            AnimatedVisibility(visible = showSearch) {
                 OutlinedTextField(
                     value = query,
                     onValueChange = { query = it },
@@ -539,16 +275,19 @@ fun MatchesScreen(
                     ),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 20.dp, vertical = 10.dp)
+                        .padding(horizontal = horizontalPadding)
+                        .padding(bottom = 6.dp)
                         .testTag("matches_search_input"),
                 )
+            }
 
+            AnimatedVisibility(visible = showFilters) {
                 MatchesFilterChipsRow(
                     surfaceFilter = surfaceFilter,
                     resultFilter = resultFilter,
                     formatFilter = formatFilter,
                     dateRange = dateRange,
-                    horizontalPadding = 20.dp,
+                    horizontalPadding = horizontalPadding,
                     onClearAll = {
                         surfaceFilter = null
                         resultFilter = null
@@ -559,6 +298,7 @@ fun MatchesScreen(
                     onSelectResult = { resultFilter = if (resultFilter == it) null else it },
                     onSelectFormat = { formatFilter = if (formatFilter == it) null else it },
                     onSelectDateRange = { dateRange = if (dateRange == it) DateRangeFilter.ALL else it },
+                    modifier = Modifier.padding(bottom = 6.dp),
                 )
             }
 
@@ -636,7 +376,7 @@ fun MatchesScreen(
                     } else {
                         LazyColumn(
                             modifier = Modifier.fillMaxSize(),
-                            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 10.dp),
+                            contentPadding = PaddingValues(horizontal = horizontalPadding, vertical = 10.dp),
                             verticalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
                             items(filtered, key = { it.id }) { match ->
@@ -746,6 +486,189 @@ fun MatchesScreen(
                 }
             },
             onDismiss = { pendingMatchAction = null },
+        )
+    }
+}
+
+@Composable
+private fun MatchesSegmentedTabs(
+    showArchived: Boolean,
+    onSelectArchived: (Boolean) -> Unit,
+    compact: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    val tennisColors = LocalTennisColors.current
+    Surface(
+        color = MaterialTheme.colorScheme.surfaceVariant,
+        shape = RoundedCornerShape(if (compact) 16.dp else 20.dp),
+        modifier = modifier,
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(3.dp),
+            horizontalArrangement = Arrangement.spacedBy(3.dp),
+        ) {
+            listOf(
+                false to stringResource(R.string.matches_tab_active),
+                true to stringResource(R.string.matches_tab_archived),
+            ).forEach { (archivedTab, label) ->
+                val isSelected = showArchived == archivedTab
+                val tabInteraction = remember { MutableInteractionSource() }
+                val tabPressed by tabInteraction.collectIsPressedAsState()
+                val tabShape = rememberExpressiveShape(
+                    pressed = tabPressed,
+                    selected = isSelected,
+                    restingRadius = if (compact) 13.dp else 16.dp,
+                    selectedRadius = if (compact) 12.dp else 14.dp,
+                    pressedRadius = 9.dp,
+                )
+                val tabBg by animateColorAsState(
+                    targetValue = if (isSelected) tennisColors.tennisGreen else Color.Transparent,
+                    animationSpec = expressiveEffectSpring(),
+                    label = "matches_tab_bg",
+                )
+                val tabFg by animateColorAsState(
+                    targetValue = if (isSelected) tennisColors.onTennisGreen else MaterialTheme.colorScheme.onSurfaceVariant,
+                    animationSpec = expressiveEffectSpring(),
+                    label = "matches_tab_fg",
+                )
+                Surface(
+                    color = tabBg,
+                    shape = tabShape,
+                    modifier = Modifier
+                        .weight(1f)
+                        .minimumInteractiveComponentSize()
+                        .height(if (compact) 36.dp else 42.dp)
+                        .expressivePress(tabInteraction, pressedScale = 0.96f)
+                        .clip(tabShape)
+                        .semantics { selected = isSelected }
+                        .clickable(
+                            interactionSource = tabInteraction,
+                            indication = null,
+                            role = Role.Tab,
+                            onClickLabel = stringResource(R.string.cd_toggle_option, label),
+                        ) {
+                            onSelectArchived(archivedTab)
+                        },
+                ) {
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier.padding(horizontal = 6.dp),
+                    ) {
+                        Text(
+                            text = label,
+                            style = if (compact) MaterialTheme.typography.labelMedium else MaterialTheme.typography.labelLarge,
+                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
+                            color = tabFg,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun MatchesHeaderControls(
+    showSearch: Boolean,
+    hasQuery: Boolean,
+    onToggleSearch: () -> Unit,
+    showFilters: Boolean,
+    activeFilterCount: Int,
+    onToggleFilters: () -> Unit,
+    sortLabel: String,
+    onCycleSort: () -> Unit,
+) {
+    val tennisColors = LocalTennisColors.current
+    val searchHighlighted = showSearch || hasQuery
+    IconButton(
+        onClick = onToggleSearch,
+        modifier = Modifier.testTag("matches_search_toggle"),
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            Surface(
+                color = if (searchHighlighted) tennisColors.tennisGreen else MaterialTheme.colorScheme.surfaceVariant,
+                shape = CircleShape,
+                modifier = Modifier.size(36.dp),
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = Icons.Rounded.Search,
+                        contentDescription = stringResource(
+                            if (showSearch) R.string.matches_search_hide else R.string.matches_search_show
+                        ),
+                        tint = if (searchHighlighted) tennisColors.onTennisGreen else MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
+            }
+            if (hasQuery && !showSearch) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .size(8.dp)
+                        .clip(CircleShape)
+                        .background(tennisColors.warning),
+                )
+            }
+        }
+    }
+
+    val filtersHighlighted = showFilters || activeFilterCount > 0
+    IconButton(
+        onClick = onToggleFilters,
+        modifier = Modifier.testTag("matches_filters_toggle"),
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            Surface(
+                color = if (filtersHighlighted) tennisColors.tennisGreen else MaterialTheme.colorScheme.surfaceVariant,
+                shape = CircleShape,
+                modifier = Modifier.size(36.dp),
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = Icons.Rounded.FilterList,
+                        contentDescription = stringResource(
+                            if (showFilters) R.string.matches_filters_hide else R.string.matches_filters_show
+                        ),
+                        tint = if (filtersHighlighted) tennisColors.onTennisGreen else MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
+            }
+            if (activeFilterCount > 0) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .size(15.dp)
+                        .clip(CircleShape)
+                        .background(tennisColors.warning),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = activeFilterCount.toString(),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = Color.White,
+                        fontWeight = FontWeight.Bold,
+                    )
+                }
+            }
+        }
+    }
+
+    ExpressiveTextButton(
+        onClick = onCycleSort,
+        colors = ButtonDefaults.textButtonColors(
+            contentColor = MaterialTheme.colorScheme.onBackground,
+        ),
+    ) {
+        Text(
+            text = sortLabel,
+            fontWeight = FontWeight.Bold,
+            maxLines = 1,
         )
     }
 }

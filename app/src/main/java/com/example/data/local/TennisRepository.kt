@@ -498,7 +498,8 @@ class TennisRepository(
     }
 
     suspend fun captureUserSnapshot(uid: String): LocalUserSnapshot? = try {
-        if (uid.isBlank()) null else LocalUserSnapshot(
+        val currentUid = requireUserId()
+        if (uid.isBlank() || currentUid != uid) null else LocalUserSnapshot(
             profile = dao.getUserProfileOnce(uid),
             opponents = dao.getAllOpponentsForUserOnce(uid),
             matches = dao.getAllMatchesForUserOnce(uid),
@@ -510,6 +511,15 @@ class TennisRepository(
     }
 
     suspend fun restoreUserSnapshot(snapshot: LocalUserSnapshot) {
+        val currentUid = requireUserId()
+        if (snapshot.profile != null && snapshot.profile.userId != currentUid) {
+            throw TennisDomainException.WrongAccountRecord()
+        }
+        if (snapshot.opponents.any { it.userId != currentUid } ||
+            snapshot.matches.any { it.userId != currentUid }
+        ) {
+            throw TennisDomainException.WrongAccountRecord()
+        }
         dao.restoreUserSnapshotTransaction(
             profile = snapshot.profile,
             opponents = snapshot.opponents,
@@ -519,6 +529,8 @@ class TennisRepository(
 
     suspend fun deleteAllUserDataForUid(uid: String): Result<Unit> = try {
         if (uid.isBlank()) throw TennisDomainException.InvalidUserId()
+        val currentUid = requireUserId()
+        if (currentUid != uid) throw TennisDomainException.WrongAccountRecord()
         dao.deleteAllUserDataTransaction(uid)
         Result.success(Unit)
     } catch (e: CancellationException) {

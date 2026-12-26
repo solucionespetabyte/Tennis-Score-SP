@@ -78,6 +78,7 @@ import com.example.data.model.MatchFormat
 import com.example.data.model.MatchRecord
 import com.example.data.model.MatchResult
 import com.example.data.model.formatFirstAndLastInitial
+import com.example.data.model.splitFirstAndLastInitialSuffix
 import com.example.ui.theme.LocalTennisColors
 import java.text.DateFormat
 import java.util.Date
@@ -665,24 +666,38 @@ private fun PlayerWithFlagInline(
     compactFlag: Boolean,
     modifier: Modifier = Modifier,
 ) {
+    val (firstNamePart, initialSuffix) = remember(name) {
+        splitFirstAndLastInitialSuffix(name)
+    }
     Row(
         modifier = modifier,
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         NationalityFlagBadge(
             countryCode = countryCode,
             compact = compactFlag,
             decorative = true,
         )
+        Spacer(modifier = Modifier.width(6.dp))
         Text(
-            text = name,
+            text = firstNamePart,
             style = textStyle,
             fontWeight = fontWeight,
             color = textColor,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f, fill = false),
         )
+        if (initialSuffix != null) {
+            Text(
+                text = initialSuffix,
+                style = textStyle,
+                fontWeight = fontWeight,
+                color = textColor,
+                maxLines = 1,
+                softWrap = false,
+            )
+        }
     }
 }
 

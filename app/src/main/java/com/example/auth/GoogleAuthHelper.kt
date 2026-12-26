@@ -11,6 +11,7 @@ import androidx.credentials.CustomCredential
 import androidx.credentials.GetCredentialRequest
 import androidx.credentials.exceptions.GetCredentialCancellationException
 import androidx.lifecycle.lifecycleScope
+import com.example.BuildConfig
 import com.example.R
 import com.example.applyAppLanguage
 import com.example.data.model.AppLanguage
@@ -126,10 +127,10 @@ fun onGoogleSignInClicked(
         } catch (e: CancellationException) {
             throw e
         } catch (e: FirebaseNetworkException) {
-            Log.w("Auth", "Network error during Google Sign-In", e)
+            logAuthWarn("Network error during Google Sign-In", e)
             onAuthError(context.getString(R.string.auth_error_network))
         } catch (e: Exception) {
-            Log.e("Auth", "Google Sign-In failed", e)
+            logAuthError("Google Sign-In failed", e)
             onAuthError(context.getString(R.string.auth_error_sign_in_failed))
         }
     }
@@ -172,7 +173,7 @@ suspend fun deleteFirebaseAccountWithCleanup(
             rollback = onCaptureRollback(uid)
             val localDeleteResult = onDeleteLocalData(uid)
             if (localDeleteResult.isFailure) {
-                Log.e("Auth", "Failed to clear local user data before account deletion", localDeleteResult.exceptionOrNull())
+                logAuthError("Failed to clear local user data before account deletion", localDeleteResult.exceptionOrNull())
                 rollback.invoke()
                 return@withContext AccountDeletionOutcome.Error(
                     context.getString(R.string.profile_delete_local_data_error)
@@ -193,17 +194,17 @@ suspend fun deleteFirebaseAccountWithCleanup(
             Firebase.auth.signOut()
             AccountDeletionOutcome.Deleted
         } catch (e: FirebaseAuthRecentLoginRequiredException) {
-            Log.i("Auth", "Recent login required before Firebase account deletion", e)
+            Log.i("Auth", "Recent login required before Firebase account deletion")
             rollback?.invoke()
             AccountDeletionOutcome.ReauthRequired
         } catch (e: FirebaseNetworkException) {
-            Log.w("Auth", "Network error deleting Firebase account", e)
+            logAuthWarn("Network error deleting Firebase account", e)
             rollback?.invoke()
             AccountDeletionOutcome.Error(context.getString(R.string.profile_delete_network_error))
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            Log.e("Auth", "Failed to delete Firebase account", e)
+            logAuthError("Failed to delete Firebase account", e)
             rollback?.invoke()
             AccountDeletionOutcome.Error(context.getString(R.string.profile_delete_generic_error))
         }
@@ -245,10 +246,10 @@ suspend fun reauthenticateAndDeleteFirebaseAccount(
     } catch (e: CancellationException) {
         throw e
     } catch (e: FirebaseNetworkException) {
-        Log.w("Auth", "Network error during Google re-authentication", e)
+        logAuthWarn("Network error during Google re-authentication", e)
         return AccountDeletionOutcome.Error(context.getString(R.string.profile_delete_network_error))
     } catch (e: Exception) {
-        Log.e("Auth", "Google re-authentication failed", e)
+        logAuthError("Google re-authentication failed", e)
         return AccountDeletionOutcome.Error(context.getString(R.string.profile_delete_generic_error))
     }
 
@@ -262,7 +263,7 @@ suspend fun reauthenticateAndDeleteFirebaseAccount(
             rollback = onCaptureRollback(uid)
             val localDeleteResult = onDeleteLocalData(uid)
             if (localDeleteResult.isFailure) {
-                Log.e("Auth", "Failed to clear local user data after reauth", localDeleteResult.exceptionOrNull())
+                logAuthError("Failed to clear local user data after reauth", localDeleteResult.exceptionOrNull())
                 rollback.invoke()
                 return@withContext AccountDeletionOutcome.Error(
                     context.getString(R.string.profile_delete_local_data_error)
@@ -283,28 +284,44 @@ suspend fun reauthenticateAndDeleteFirebaseAccount(
             Firebase.auth.signOut()
             AccountDeletionOutcome.Deleted
         } catch (e: FirebaseAuthInvalidCredentialsException) {
-            Log.w("Auth", "Reauthentication credential mismatch", e)
+            logAuthWarn("Reauthentication credential mismatch", e)
             rollback?.invoke()
             AccountDeletionOutcome.Error(context.getString(R.string.profile_delete_wrong_account))
         } catch (e: FirebaseAuthUserCollisionException) {
-            Log.w("Auth", "Reauthentication user mismatch", e)
+            logAuthWarn("Reauthentication user mismatch", e)
             rollback?.invoke()
             AccountDeletionOutcome.Error(context.getString(R.string.profile_delete_wrong_account))
         } catch (e: FirebaseAuthInvalidUserException) {
-            Log.w("Auth", "Firebase user invalid during reauthentication", e)
+            logAuthWarn("Firebase user invalid during reauthentication", e)
             rollback?.invoke()
             AccountDeletionOutcome.Error(context.getString(R.string.profile_delete_wrong_account))
         } catch (e: FirebaseNetworkException) {
-            Log.w("Auth", "Network error deleting Firebase account after reauth", e)
+            logAuthWarn("Network error deleting Firebase account after reauth", e)
             rollback?.invoke()
             AccountDeletionOutcome.Error(context.getString(R.string.profile_delete_network_error))
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            Log.e("Auth", "Failed to reauthenticate and delete Firebase account", e)
+            logAuthError("Failed to reauthenticate and delete Firebase account", e)
             rollback?.invoke()
             AccountDeletionOutcome.Error(context.getString(R.string.profile_delete_generic_error))
         }
+    }
+}
+
+private fun logAuthWarn(message: String, error: Throwable? = null) {
+    if (BuildConfig.DEBUG && error != null) {
+        Log.w("Auth", message, error)
+    } else {
+        Log.w("Auth", message)
+    }
+}
+
+private fun logAuthError(message: String, error: Throwable? = null) {
+    if (BuildConfig.DEBUG && error != null) {
+        Log.e("Auth", message, error)
+    } else {
+        Log.e("Auth", message)
     }
 }
 

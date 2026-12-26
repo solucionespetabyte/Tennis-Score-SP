@@ -23,6 +23,7 @@ import com.example.data.model.AppLanguage
 import com.example.data.model.AppTheme
 import com.example.data.model.CourtSurface
 import com.example.data.model.DominantHand
+import com.example.data.model.LightColorTheme
 import com.example.data.model.MatchFormat
 import com.example.data.model.MatchRecord
 import com.example.data.model.MatchResult
@@ -32,6 +33,9 @@ import com.example.data.model.countryCodeToFlagEmoji
 import com.example.data.model.countryDisplayName
 import com.example.data.model.formatFirstAndLastInitial
 import com.example.data.model.normalizeCountryCode
+import com.example.data.model.splitFirstAndLastInitialSuffix
+import com.example.ui.theme.LightThemePalettes
+import com.example.ui.theme.resolveLightThemePalette
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -333,6 +337,12 @@ class ExampleRobolectricTest {
         )
         assertEquals("Carlos", formatFirstAndLastInitial("  carlos  "))
         assertEquals("Juan F.", formatFirstAndLastInitial("Juan Carlos Ferrero"))
+        assertEquals("Gilberto T.", formatFirstAndLastInitial("Gilberto Tuñon"))
+        assertEquals("Oscar A.", formatFirstAndLastInitial("Oscar A"))
+        assertEquals("Gilberto" to " T.", splitFirstAndLastInitialSuffix("Gilberto T."))
+        assertEquals("Oscar" to " A.", splitFirstAndLastInitialSuffix("Oscar A."))
+        assertEquals("Maximiliano" to " Ñ.", splitFirstAndLastInitialSuffix("Maximiliano Ñ."))
+        assertEquals("Carlos" to null, splitFirstAndLastInitialSuffix("Carlos"))
     }
 
     @Test
@@ -1169,6 +1179,16 @@ class ExampleRobolectricTest {
             currentYear = 2026,
         )
         assertNull(analytics.currentYearComparison)
+    }
+
+    @Test
+    fun `light color theme registry defaults to Aqua Splash and resolves unknown values safely`() {
+        assertEquals(LightColorTheme.AQUA_SPLASH, LightColorTheme.fromRaw("AQUA_SPLASH"))
+        assertEquals(LightColorTheme.AQUA_SPLASH, LightColorTheme.fromRaw(null))
+        assertEquals(LightColorTheme.AQUA_SPLASH, LightColorTheme.fromRaw("UNKNOWN_THEME"))
+        assertTrue(LightThemePalettes.any { it.id == LightColorTheme.AQUA_SPLASH })
+        val palette = resolveLightThemePalette(LightColorTheme.AQUA_SPLASH)
+        assertEquals(R.string.light_theme_aqua_splash, palette.labelResId)
     }
 }
 
