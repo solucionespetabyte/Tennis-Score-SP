@@ -99,6 +99,7 @@ fun CreateEditOpponentScreen(
                         } else {
                             stringResource(R.string.opponent_edit_title)
                         },
+                        style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold,
                     )
                 },

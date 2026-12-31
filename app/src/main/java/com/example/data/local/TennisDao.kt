@@ -174,8 +174,28 @@ interface TennisDao {
     @Query("UPDATE matches SET archived = :archived, updatedAtMillis = :updatedAtMillis WHERE userId = :userId AND id = :matchId")
     suspend fun setMatchArchived(userId: String, matchId: String, archived: Boolean, updatedAtMillis: Long)
 
+    @Query("UPDATE matches SET archived = :archived, updatedAtMillis = :updatedAtMillis WHERE userId = :userId AND id IN (:matchIds)")
+    suspend fun setMatchesArchivedBatch(userId: String, matchIds: List<String>, archived: Boolean, updatedAtMillis: Long)
+
+    @Transaction
+    suspend fun setMatchesArchivedTransaction(userId: String, matchIds: List<String>, archived: Boolean, updatedAtMillis: Long) {
+        matchIds.distinct().chunked(500).forEach { chunk ->
+            setMatchesArchivedBatch(userId, chunk, archived, updatedAtMillis)
+        }
+    }
+
     @Query("UPDATE matches SET deletedAtMillis = :deletedAtMillis, updatedAtMillis = :deletedAtMillis WHERE userId = :userId AND id = :matchId")
     suspend fun softDeleteMatch(userId: String, matchId: String, deletedAtMillis: Long)
+
+    @Query("UPDATE matches SET deletedAtMillis = :deletedAtMillis, updatedAtMillis = :deletedAtMillis WHERE userId = :userId AND id IN (:matchIds)")
+    suspend fun softDeleteMatchesBatch(userId: String, matchIds: List<String>, deletedAtMillis: Long)
+
+    @Transaction
+    suspend fun softDeleteMatchesTransaction(userId: String, matchIds: List<String>, deletedAtMillis: Long) {
+        matchIds.distinct().chunked(500).forEach { chunk ->
+            softDeleteMatchesBatch(userId, chunk, deletedAtMillis)
+        }
+    }
 
     @Query("UPDATE matches SET deletedAtMillis = NULL, updatedAtMillis = :updatedAtMillis WHERE userId = :userId AND id = :matchId")
     suspend fun restoreMatch(userId: String, matchId: String, updatedAtMillis: Long)

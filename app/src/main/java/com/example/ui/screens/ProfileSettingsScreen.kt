@@ -260,7 +260,7 @@ fun ProfileSettingsScreen(
                 title = {
                     Text(
                         text = stringResource(R.string.profile_settings_title),
-                        style = MaterialTheme.typography.titleMedium,
+                        style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold,
                     )
                 },
@@ -1174,30 +1174,21 @@ private fun LightColorThemeSelector(
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     Row(
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(3.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Box(
-                            modifier = Modifier
-                                .size(18.dp)
-                                .clip(CircleShape)
-                                .background(palette.previewPrimary.copy(alpha = if (enabled) 1f else 0.5f))
-                                .border(1.dp, tennisColors.cardBorder, CircleShape),
-                        )
-                        Box(
-                            modifier = Modifier
-                                .size(14.dp)
-                                .clip(CircleShape)
-                                .background(palette.previewAccent.copy(alpha = if (enabled) 1f else 0.5f))
-                                .border(1.dp, tennisColors.cardBorder, CircleShape),
-                        )
-                        Box(
-                            modifier = Modifier
-                                .size(14.dp)
-                                .clip(CircleShape)
-                                .background(palette.previewSurface.copy(alpha = if (enabled) 1f else 0.5f))
-                                .border(1.dp, tennisColors.cardBorder, CircleShape),
-                        )
+                        val dots = palette.swatches.ifEmpty {
+                            listOf(palette.previewPrimary, palette.previewAccent, palette.previewSurface)
+                        }
+                        dots.forEachIndexed { index, color ->
+                            Box(
+                                modifier = Modifier
+                                    .size(if (index == dots.lastIndex && dots.size > 3) 14.dp else 11.dp)
+                                    .clip(CircleShape)
+                                    .background(color.copy(alpha = if (enabled) 1f else 0.5f))
+                                    .border(0.75.dp, tennisColors.cardBorder, CircleShape),
+                            )
+                        }
                     }
                     Text(
                         text = label,

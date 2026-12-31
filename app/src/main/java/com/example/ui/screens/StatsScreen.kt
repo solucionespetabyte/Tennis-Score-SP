@@ -1,10 +1,12 @@
 package com.example.ui.screens
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -25,8 +27,12 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.FilterList
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -40,6 +46,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -49,12 +56,20 @@ import com.example.R
 import com.example.data.model.AdvancedAnalytics
 import com.example.data.model.CourtSurface
 import com.example.data.model.CurrentYearComparison
+import com.example.data.model.MatchFormat
+import com.example.data.model.MatchRecord
 import com.example.data.model.MatchResult
+import com.example.data.model.Opponent
 import com.example.data.model.PeriodActivity
 import com.example.data.model.SurfacePerformance
+import com.example.data.model.TennisAnalytics
+import com.example.ui.components.ExpressiveChipButton
 import com.example.ui.components.ExpressiveTextButton
+import com.example.ui.components.HeaderCircleIconButton
+import com.example.ui.components.ScreenCompactHeader
 import com.example.ui.components.WinRateCircularChart
 import com.example.ui.components.expressivePress
+import com.example.ui.components.rememberAppLocale
 import com.example.ui.components.rememberExpressiveShape
 import com.example.ui.theme.LocalTennisColors
 
@@ -63,66 +78,165 @@ import com.example.ui.theme.LocalTennisColors
 fun StatsScreen(
     analytics: AdvancedAnalytics,
     onOpponentClick: (String) -> Unit,
+    matches: List<MatchRecord> = emptyList(),
+    opponents: List<Opponent> = emptyList(),
 ) {
     val tennisColors = LocalTennisColors.current
+    val appLocale = rememberAppLocale()
+
+    var showFilters by rememberSaveable { mutableStateOf(false) }
+    var surfaceFilter by rememberSaveable { mutableStateOf<CourtSurface?>(null) }
+    var formatFilter by rememberSaveable { mutableStateOf<MatchFormat?>(null) }
+
+    val activeFilterCount = listOfNotNull(surfaceFilter, formatFilter).size
+    val canFilter = matches.isNotEmpty()
+
+    val displayedAnalytics = remember(analytics, matches, opponents, surfaceFilter, formatFilter, appLocale) {
+        if (!canFilter || (surfaceFilter == null && formatFilter == null)) {
+            analytics
+        } else {
+            val filteredMatches = matches.filter { m ->
+                (surfaceFilter == null || m.surfaceEnum == surfaceFilter) &&
+                    (formatFilter == null || m.formatEnum == formatFilter)
+            }
+            TennisAnalytics.computeAdvancedAnalytics(
+                matches = filteredMatches,
+                opponents = opponents,
+                locale = appLocale,
+            )
+        }
+    }
+
+    val formatToggleLabel = when (formatFilter) {
+        null -> stringResource(R.string.matches_filter_all)
+        MatchFormat.SINGLES -> stringResource(R.string.format_singles)
+        MatchFormat.DOUBLES -> stringResource(R.string.format_doubles)
+    }
 
     Box(
         modifier = Modifier.fillMaxSize(),
         contentAlignment = Alignment.TopCenter,
     ) {
-        LazyColumn(
+        Column(
             modifier = Modifier
                 .widthIn(max = 600.dp)
                 .fillMaxWidth()
                 .fillMaxHeight()
                 .statusBarsPadding(),
-            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 14.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            item {
-                Text(
-                    text = stringResource(R.string.stats_title),
-                    style = MaterialTheme.typography.headlineLarge,
-                    fontWeight = FontWeight.Bold,
-                )
-            }
-
-            // Overview Card
-            item {
-                Surface(
-                    color = MaterialTheme.colorScheme.surface,
-                    shape = RoundedCornerShape(28.dp),
-                    border = BorderStroke(1.dp, tennisColors.cardBorder),
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(20.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Column(
-                            modifier = Modifier.weight(1f),
-                            verticalArrangement = Arrangement.spacedBy(12.dp),
-                        ) {
-                            Text(
-                                text = stringResource(R.string.stats_overview),
-                                style = MaterialTheme.typography.titleLarge,
-                                fontWeight = FontWeight.Bold,
-                            )
-                            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                StatMiniBlock(stringResource(R.string.home_matches), analytics.summary.totalMatches.toString())
-                                StatMiniBlock(stringResource(R.string.home_wins), analytics.summary.wins.toString(), tennisColors.success)
-                                StatMiniBlock(stringResource(R.string.home_losses), analytics.summary.losses.toString(), tennisColors.warning)
+            ScreenCompactHeader(
+                title = stringResource(R.string.stats_title),
+            ) {
+                if (canFilter) {
+                    HeaderCircleIconButton(
+                        icon = Icons.Rounded.FilterList,
+                        contentDescription = stringResource(
+                            if (showFilters) R.string.matches_filters_hide else R.string.matches_filters_show
+                        ),
+                        active = showFilters || activeFilterCount > 0,
+                        badgeCount = activeFilterCount,
+                        onClick = { showFilters = !showFilters },
+                        modifier = Modifier.testTag("stats_filters_toggle"),
+                    )
+                    ExpressiveTextButton(
+                        onClick = {
+                            formatFilter = when (formatFilter) {
+                                null -> MatchFormat.SINGLES
+                                MatchFormat.SINGLES -> MatchFormat.DOUBLES
+                                MatchFormat.DOUBLES -> null
                             }
-                        }
-                        Spacer(modifier = Modifier.width(12.dp))
-                        WinRateCircularChart(winRatePercent = analytics.summary.winRatePercent)
+                        },
+                        colors = ButtonDefaults.textButtonColors(
+                            contentColor = MaterialTheme.colorScheme.onBackground,
+                        ),
+                        modifier = Modifier.testTag("stats_format_toggle"),
+                    ) {
+                        Text(
+                            text = formatToggleLabel,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                        )
                     }
                 }
             }
 
+            AnimatedVisibility(visible = canFilter && showFilters) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState())
+                        .padding(horizontal = 20.dp)
+                        .padding(bottom = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    ExpressiveChipButton(
+                        selected = surfaceFilter == null && formatFilter == null,
+                        onClick = {
+                            surfaceFilter = null
+                            formatFilter = null
+                        },
+                        label = stringResource(R.string.matches_filter_all),
+                    )
+                    MatchFormat.entries.forEach { format ->
+                        ExpressiveChipButton(
+                            selected = formatFilter == format,
+                            onClick = { formatFilter = if (formatFilter == format) null else format },
+                            label = stringResource(
+                                if (format == MatchFormat.SINGLES) R.string.format_singles else R.string.format_doubles
+                            ),
+                        )
+                    }
+                    CourtSurface.entries.forEach { surface ->
+                        ExpressiveChipButton(
+                            selected = surfaceFilter == surface,
+                            onClick = { surfaceFilter = if (surfaceFilter == surface) null else surface },
+                            label = surfaceTitle(surface),
+                        )
+                    }
+                }
+            }
+
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                // Overview Card
+                item {
+                    Surface(
+                        color = MaterialTheme.colorScheme.surface,
+                        shape = RoundedCornerShape(28.dp),
+                        border = BorderStroke(1.dp, tennisColors.cardBorder),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(20.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(12.dp),
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.stats_overview),
+                                    style = MaterialTheme.typography.titleLarge,
+                                    fontWeight = FontWeight.Bold,
+                                )
+                                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                    StatMiniBlock(stringResource(R.string.home_matches), displayedAnalytics.summary.totalMatches.toString())
+                                    StatMiniBlock(stringResource(R.string.home_wins), displayedAnalytics.summary.wins.toString(), tennisColors.success)
+                                    StatMiniBlock(stringResource(R.string.home_losses), displayedAnalytics.summary.losses.toString(), tennisColors.warning)
+                                }
+                            }
+                            Spacer(modifier = Modifier.width(12.dp))
+                            WinRateCircularChart(winRatePercent = displayedAnalytics.summary.winRatePercent)
+                        }
+                    }
+                }
+
             // Current Year vs All-Time Win Rate (shown when > 2 years of data exist)
-            analytics.currentYearComparison?.let { comparison ->
+            displayedAnalytics.currentYearComparison?.let { comparison ->
                 item {
                     YearVsAllTimeComparisonCard(comparison = comparison)
                 }
@@ -145,14 +259,14 @@ fun StatsScreen(
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold,
                         )
-                        if (analytics.recentForm.isEmpty()) {
+                        if (displayedAnalytics.recentForm.isEmpty()) {
                             Text(stringResource(R.string.stats_no_data), color = tennisColors.textMuted)
                         } else {
                             FlowRow(
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                                 verticalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
-                                analytics.recentForm.forEach { res ->
+                                displayedAnalytics.recentForm.forEach { res ->
                                     val (bg, fg, letter) = when (res) {
                                         MatchResult.WON -> Triple(tennisColors.successSoft, tennisColors.success, "W")
                                         MatchResult.LOST -> Triple(tennisColors.warningSoft, tennisColors.warning, "L")
@@ -197,7 +311,7 @@ fun StatsScreen(
                             style = MaterialTheme.typography.titleLarge,
                             fontWeight = FontWeight.Bold,
                         )
-                        analytics.surfaceStats.forEach { perf ->
+                        displayedAnalytics.surfaceStats.forEach { perf ->
                             SurfaceBarRow(perf)
                         }
                     }
@@ -227,22 +341,22 @@ fun StatsScreen(
                         ) {
                             AnalyticsTile(
                                 label = stringResource(R.string.stats_current_streak),
-                                value = "${analytics.currentWinStreak}W",
+                                value = "${displayedAnalytics.currentWinStreak}W",
                                 modifier = Modifier.weight(1f),
                             )
                             AnalyticsTile(
                                 label = stringResource(R.string.stats_longest_streak),
-                                value = "${analytics.longestWinStreak}W",
+                                value = "${displayedAnalytics.longestWinStreak}W",
                                 modifier = Modifier.weight(1f),
                             )
                             AnalyticsTile(
                                 label = stringResource(R.string.stats_avg_duration),
-                                value = if (analytics.averageDurationMinutes > 0) "${analytics.averageDurationMinutes}m" else "-",
+                                value = if (displayedAnalytics.averageDurationMinutes > 0) "${displayedAnalytics.averageDurationMinutes}m" else "-",
                                 modifier = Modifier.weight(1f),
                             )
                         }
 
-                        analytics.mostPlayedOpponent?.let { h2h ->
+                        displayedAnalytics.mostPlayedOpponent?.let { h2h ->
                             AnalyticsOpponentRow(
                                 label = stringResource(R.string.stats_most_played),
                                 name = h2h.opponent.fullName,
@@ -250,7 +364,7 @@ fun StatsScreen(
                                 onClick = { onOpponentClick(h2h.opponent.id) },
                             )
                         }
-                        analytics.mostDefeatedOpponent?.let { h2h ->
+                        displayedAnalytics.mostDefeatedOpponent?.let { h2h ->
                             AnalyticsOpponentRow(
                                 label = stringResource(R.string.stats_most_defeated),
                                 name = h2h.opponent.fullName,
@@ -258,7 +372,7 @@ fun StatsScreen(
                                 onClick = { onOpponentClick(h2h.opponent.id) },
                             )
                         }
-                        analytics.toughestOpponent?.let { h2h ->
+                        displayedAnalytics.toughestOpponent?.let { h2h ->
                             AnalyticsOpponentRow(
                                 label = stringResource(R.string.stats_toughest),
                                 name = h2h.opponent.fullName,
@@ -273,12 +387,12 @@ fun StatsScreen(
                         ) {
                             AnalyticsTile(
                                 label = stringResource(R.string.stats_best_surface),
-                                value = analytics.bestSurface?.let { "${surfaceTitle(it.surface)} (${it.winRatePercent}%)" } ?: "-",
+                                value = displayedAnalytics.bestSurface?.let { "${surfaceTitle(it.surface)} (${it.winRatePercent}%)" } ?: "-",
                                 modifier = Modifier.weight(1f),
                             )
                             AnalyticsTile(
                                 label = stringResource(R.string.stats_worst_surface),
-                                value = analytics.worstSurface?.let { "${surfaceTitle(it.surface)} (${it.winRatePercent}%)" } ?: "-",
+                                value = displayedAnalytics.worstSurface?.let { "${surfaceTitle(it.surface)} (${it.winRatePercent}%)" } ?: "-",
                                 modifier = Modifier.weight(1f),
                             )
                         }
@@ -287,25 +401,26 @@ fun StatsScreen(
             }
 
             // Monthly & Yearly Activity
-            if (analytics.monthlyActivity.isNotEmpty()) {
+            if (displayedAnalytics.monthlyActivity.isNotEmpty()) {
                 item {
                     ActivityBreakdownCard(
                         title = stringResource(R.string.stats_monthly_activity),
-                        items = analytics.monthlyActivity,
+                        items = displayedAnalytics.monthlyActivity,
                         initialCollapsedCount = 6,
                         stateKey = "monthly_activity_expanded",
                     )
                 }
             }
-            if (analytics.yearlyActivity.isNotEmpty()) {
+            if (displayedAnalytics.yearlyActivity.isNotEmpty()) {
                 item {
                     ActivityBreakdownCard(
                         title = stringResource(R.string.stats_yearly_activity),
-                        items = analytics.yearlyActivity,
+                        items = displayedAnalytics.yearlyActivity,
                         initialCollapsedCount = 12,
                         stateKey = "yearly_activity_expanded",
                     )
                 }
+            }
             }
         }
     }

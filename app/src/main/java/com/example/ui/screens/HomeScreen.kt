@@ -97,29 +97,26 @@ fun HomeScreen(
             .statusBarsPadding(),
         contentAlignment = Alignment.TopCenter,
     ) {
-        LazyColumn(
+        Column(
             modifier = Modifier
                 .widthIn(max = 600.dp)
                 .fillMaxWidth()
                 .fillMaxHeight(),
-            contentPadding = PaddingValues(bottom = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(18.dp),
         ) {
-            item {
-                TennisTopHeader(
-                    userName = userName,
-                    avatarUrl = avatarUrl,
-                    isOnline = isOnline,
-                    onAvatarClick = onAvatarClick,
-                )
-            }
+            TennisTopHeader(
+                userName = userName,
+                avatarUrl = avatarUrl,
+                isOnline = isOnline,
+                onAvatarClick = onAvatarClick,
+            )
 
-            // Greeting
-            item {
-                Column(
-                    modifier = Modifier.padding(horizontal = 20.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
-                ) {
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(top = 6.dp, bottom = 24.dp),
+                verticalArrangement = Arrangement.spacedBy(18.dp),
+            ) {
+                // Greeting
+                item {
                     Text(
                         text = buildString {
                             append(stringResource(greetingRes))
@@ -128,12 +125,12 @@ fun HomeScreen(
                                 append(firstName)
                             }
                         },
-                        style = MaterialTheme.typography.headlineLarge,
+                        style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onBackground,
+                        modifier = Modifier.padding(horizontal = 20.dp),
                     )
                 }
-            }
 
             // Your Record Summary Card
             item {
@@ -287,6 +284,7 @@ fun HomeScreen(
                         modifier = Modifier.padding(horizontal = 20.dp),
                     )
                 }
+            }
             }
         }
     }

@@ -34,6 +34,8 @@ import com.example.data.model.countryDisplayName
 import com.example.data.model.formatFirstAndLastInitial
 import com.example.data.model.normalizeCountryCode
 import com.example.data.model.splitFirstAndLastInitialSuffix
+import com.example.ui.components.formatMatchShareText
+import com.example.ui.components.formatMatchesShareText
 import com.example.ui.theme.LightThemePalettes
 import com.example.ui.theme.resolveLightThemePalette
 import kotlinx.coroutines.runBlocking
@@ -1189,6 +1191,123 @@ class ExampleRobolectricTest {
         assertTrue(LightThemePalettes.any { it.id == LightColorTheme.AQUA_SPLASH })
         val palette = resolveLightThemePalette(LightColorTheme.AQUA_SPLASH)
         assertEquals(R.string.light_theme_aqua_splash, palette.labelResId)
+    }
+
+    @Test
+    fun `match share formatter outputs expected markdown lines and separator for multiple matches`() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val singlesMatch = MatchRecord(
+            id = "m1",
+            opponentName = "Oscar A.",
+            format = MatchFormat.SINGLES.name,
+            surface = CourtSurface.HARD.name,
+            matchDateMillis = 1_767_000_000_000L,
+            durationMinutes = 90L,
+            location = "Club Central Court 3",
+            result = MatchResult.WON.name,
+            decidedByTieBreak = false,
+            sets = listOf(MatchSetItem(1L, 6L, 4L), MatchSetItem(2L, 7L, 5L)),
+            notes = "Great serve",
+            rating = 5L,
+        )
+        val doublesMatch = MatchRecord(
+            id = "m2",
+            opponentName = "Rival 1",
+            opponent2Name = "Rival 2",
+            teammateName = "Partner M.",
+            format = MatchFormat.DOUBLES.name,
+            surface = CourtSurface.CLAY.name,
+            matchDateMillis = 1_766_900_000_000L,
+            durationMinutes = 75L,
+            location = null,
+            result = MatchResult.LOST.name,
+            decidedByTieBreak = true,
+            sets = listOf(MatchSetItem(1L, 4L, 6L)),
+            notes = null,
+            rating = null,
+        )
+
+        val singleLines = formatMatchShareText(
+            context = context,
+            match = singlesMatch,
+            userDisplayName = "Gilberto T.",
+            locale = java.util.Locale.ENGLISH,
+        ).lines()
+
+        assertEquals("#TennisScoreSP - **WON**", singleLines[0])
+        assertEquals("Gilberto T. vs", singleLines[1])
+        assertEquals("Oscar A.", singleLines[2])
+        assertEquals("Score: 6-4  7-5", singleLines[3])
+        assertTrue(singleLines[4].startsWith("Hard · 90 min · "))
+        assertTrue(singleLines[4].endsWith("· 🔥 · Great serve"))
+        assertEquals("Location: Club Central Court 3", singleLines[5])
+
+        val combined = formatMatchesShareText(
+            context = context,
+            matches = listOf(singlesMatch, doublesMatch),
+            userDisplayName = "Gilberto T.",
+            locale = java.util.Locale.ENGLISH,
+        )
+        assertTrue(combined.contains("\n\n---\n\n"))
+        assertTrue(combined.contains("#TennisScoreSP - **LOST** (Tie-Break)"))
+        assertTrue(combined.contains("Gilberto T. / Partner M. vs\nRival 1 / Rival 2"))
+    }
+
+    @Test
+    fun `batch archive and soft delete only modify selected matches for the signed-in user`() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val db = Room.inMemoryDatabaseBuilder(context, TennisDatabase::class.java)
+            .allowMainThreadQueries()
+            .build()
+        try {
+            val dao = db.tennisDao()
+            fun entity(id: String, userId: String) = MatchEntity(
+                id = id,
+                userId = userId,
+                opponentId = "opp-$id",
+                opponentName = "Opp $id",
+                opponentClub = null,
+                teammateId = null,
+                teammateName = null,
+                opponent2Id = null,
+                opponent2Name = null,
+                sport = "TENNIS",
+                format = MatchFormat.SINGLES.name,
+                surface = CourtSurface.HARD.name,
+                matchDateMillis = 1000L,
+                durationMinutes = 60L,
+                location = null,
+                result = MatchResult.WON.name,
+                decidedByTieBreak = false,
+                sets = listOf(MatchSetItem(1L, 6L, 2L)),
+                notes = null,
+                rating = 4L,
+                archived = false,
+                createdAtMillis = 1000L,
+                updatedAtMillis = 1000L,
+            )
+            dao.upsertMatches(
+                listOf(
+                    entity("m1", "u1"),
+                    entity("m2", "u1"),
+                    entity("m3", "u1"),
+                    entity("m4", "u2"),
+                )
+            )
+
+            dao.setMatchesArchivedTransaction("u1", listOf("m1", "m2", "m4"), archived = true, updatedAtMillis = 2000L)
+            assertTrue(dao.getMatchOnce("u1", "m1")!!.archived)
+            assertTrue(dao.getMatchOnce("u1", "m2")!!.archived)
+            assertFalse(dao.getMatchOnce("u1", "m3")!!.archived)
+            assertFalse(dao.getMatchOnce("u2", "m4")!!.archived)
+
+            dao.softDeleteMatchesTransaction("u1", listOf("m2", "m4"), deletedAtMillis = 3000L)
+            assertNull(dao.getMatchOnce("u1", "m1")!!.deletedAtMillis)
+            assertEquals(3000L, dao.getMatchOnce("u1", "m2")!!.deletedAtMillis)
+            assertNull(dao.getMatchOnce("u2", "m4")!!.deletedAtMillis)
+        } finally {
+            db.close()
+        }
     }
 }
 

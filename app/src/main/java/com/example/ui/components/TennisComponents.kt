@@ -1,5 +1,6 @@
 package com.example.ui.components
 
+import android.content.Context
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
@@ -9,12 +10,14 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -37,8 +40,10 @@ import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Groups
 import androidx.compose.material.icons.rounded.Home
+import androidx.compose.material.icons.rounded.RadioButtonUnchecked
 import androidx.compose.material.icons.rounded.SportsTennis
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -54,8 +59,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -85,6 +92,100 @@ import java.util.Date
 import java.util.Locale
 
 @Composable
+fun ScreenCompactHeader(
+    title: String,
+    modifier: Modifier = Modifier,
+    horizontalPadding: Dp = 20.dp,
+    actions: @Composable RowScope.() -> Unit = {},
+) {
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = horizontalPadding)
+            .padding(top = 10.dp, bottom = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Text(
+            text = title,
+            style = MaterialTheme.typography.headlineSmall,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onBackground,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
+        )
+        actions()
+    }
+}
+
+@Composable
+fun HeaderCircleIconButton(
+    icon: ImageVector,
+    contentDescription: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    active: Boolean = false,
+    showDot: Boolean = false,
+    badgeCount: Int = 0,
+    containerColor: Color? = null,
+    contentColor: Color? = null,
+) {
+    val tennisColors = LocalTennisColors.current
+    val resolvedContainer = containerColor
+        ?: if (active) tennisColors.tennisGreen else MaterialTheme.colorScheme.surfaceVariant
+    val resolvedContent = contentColor
+        ?: if (active) tennisColors.onTennisGreen else MaterialTheme.colorScheme.onSurfaceVariant
+
+    IconButton(
+        onClick = onClick,
+        modifier = modifier,
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            Surface(
+                color = resolvedContainer,
+                shape = CircleShape,
+                modifier = Modifier.size(36.dp),
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = contentDescription,
+                        tint = resolvedContent,
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
+            }
+            if (badgeCount > 0) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .size(15.dp)
+                        .clip(CircleShape)
+                        .background(tennisColors.warning),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = badgeCount.toString(),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = Color.White,
+                        fontWeight = FontWeight.Bold,
+                    )
+                }
+            } else if (showDot) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .size(8.dp)
+                        .clip(CircleShape)
+                        .background(tennisColors.warning),
+                )
+            }
+        }
+    }
+}
+
+@Composable
 fun TennisTopHeader(
     userName: String,
     avatarUrl: String?,
@@ -96,7 +197,8 @@ fun TennisTopHeader(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 20.dp, vertical = 14.dp),
+            .padding(horizontal = 20.dp)
+            .padding(top = 10.dp, bottom = 6.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -115,12 +217,12 @@ fun TennisTopHeader(
                 contentDescription = stringResource(R.string.app_name),
                 contentScale = ContentScale.Crop,
                 modifier = Modifier
-                    .size(40.dp)
-                    .clip(RoundedCornerShape(13.dp)),
+                    .size(34.dp)
+                    .clip(RoundedCornerShape(11.dp)),
             )
             Text(
                 text = stringResource(R.string.app_name),
-                style = MaterialTheme.typography.titleLarge,
+                style = MaterialTheme.typography.headlineSmall,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onBackground,
             )
@@ -393,6 +495,81 @@ fun ratingEmoji(rating: Long?): String = when (rating?.toInt()) {
     4 -> "🙂"
     5 -> "🔥"
     else -> ""
+}
+
+fun formatMatchShareText(
+    context: Context,
+    match: MatchRecord,
+    userDisplayName: String,
+    locale: Locale = Locale.getDefault(),
+): String {
+    val resultLabel = when (match.resultEnum) {
+        MatchResult.WON -> context.getString(R.string.result_won)
+        MatchResult.LOST -> context.getString(R.string.result_lost)
+        MatchResult.TIED -> context.getString(R.string.result_tied)
+        MatchResult.INCOMPLETE -> context.getString(R.string.result_incomplete)
+    }.uppercase(locale)
+    val tbText = if (match.decidedByTieBreak) {
+        " " + context.getString(R.string.match_share_tiebreak_suffix).trim()
+    } else {
+        ""
+    }
+    val userName = userDisplayName.trim().ifEmpty { context.getString(R.string.match_you) }
+    val userSide = if (match.formatEnum == MatchFormat.DOUBLES) {
+        listOfNotNull(
+            userName,
+            match.teammateName?.trim()?.takeIf { it.isNotEmpty() },
+        ).joinToString(" / ")
+    } else {
+        userName
+    }
+    val opponentSide = if (match.formatEnum == MatchFormat.DOUBLES) {
+        listOfNotNull(
+            match.opponentName.trim().takeIf { it.isNotEmpty() },
+            match.opponent2Name?.trim()?.takeIf { it.isNotEmpty() },
+        ).joinToString(" / ")
+    } else {
+        match.opponentName.trim()
+    }
+    val surfaceLabel = when (match.surfaceEnum) {
+        CourtSurface.HARD -> context.getString(R.string.surface_hard)
+        CourtSurface.CLAY -> context.getString(R.string.surface_clay)
+        CourtSurface.GRASS -> context.getString(R.string.surface_grass)
+        CourtSurface.OTHER -> context.getString(R.string.surface_other)
+    }
+    val durationLabel = context.getString(R.string.match_detail_duration_min, match.durationMinutes.toInt())
+    val dateTimeLabel = formatMatchDateTime(match.matchDateMillis, locale)
+    val emoji = ratingEmoji(match.rating)
+    val cleanNotes = match.notes?.trim()?.takeIf { it.isNotEmpty() }
+    val metaLine = listOfNotNull(
+        surfaceLabel,
+        durationLabel,
+        dateTimeLabel.takeIf { it.isNotEmpty() },
+        emoji.takeIf { it.isNotEmpty() },
+        cleanNotes,
+    ).joinToString(" · ")
+    val cleanLocation = match.location?.trim()?.takeIf { it.isNotEmpty() }
+
+    return buildString {
+        appendLine("#TennisScoreSP - **$resultLabel**$tbText")
+        appendLine("$userSide vs")
+        appendLine(opponentSide)
+        appendLine(context.getString(R.string.match_share_score, match.scoreSummary))
+        append(metaLine)
+        if (cleanLocation != null) {
+            appendLine()
+            append(context.getString(R.string.match_share_location, cleanLocation))
+        }
+    }
+}
+
+fun formatMatchesShareText(
+    context: Context,
+    matches: List<MatchRecord>,
+    userDisplayName: String,
+    locale: Locale = Locale.getDefault(),
+): String = matches.joinToString("\n\n---\n\n") { match ->
+    formatMatchShareText(context, match, userDisplayName, locale)
 }
 
 @Composable
@@ -709,30 +886,77 @@ fun MatchSummaryCard(
     modifier: Modifier = Modifier,
     userNationality: String? = null,
     playerNationalities: Map<String, String?> = emptyMap(),
+    onLongClick: (() -> Unit)? = null,
+    selectionMode: Boolean = false,
+    isSelected: Boolean = false,
 ) {
     val tennisColors = LocalTennisColors.current
     val appLocale = rememberAppLocale()
+    val haptics = LocalHapticFeedback.current
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
     val cardShape = rememberExpressiveShape(
         pressed = pressed,
+        selected = isSelected,
         restingRadius = 24.dp,
+        selectedRadius = 24.dp,
         pressedRadius = 18.dp,
     )
+    val cardBg by animateColorAsState(
+        targetValue = if (isSelected) {
+            tennisColors.tennisGreenSoft.copy(alpha = 0.55f)
+        } else {
+            MaterialTheme.colorScheme.surface
+        },
+        animationSpec = expressiveEffectSpring(),
+        label = "match_card_bg",
+    )
+    val cardBorderColor by animateColorAsState(
+        targetValue = if (isSelected) {
+            MaterialTheme.colorScheme.primary
+        } else {
+            tennisColors.cardBorder
+        },
+        animationSpec = expressiveEffectSpring(),
+        label = "match_card_border",
+    )
+    val clickLabel = when {
+        selectionMode && isSelected -> stringResource(R.string.cd_deselect_match)
+        selectionMode -> stringResource(R.string.cd_select_match)
+        else -> stringResource(R.string.cd_open_match_details)
+    }
 
     Surface(
-        color = MaterialTheme.colorScheme.surface,
+        color = cardBg,
         shape = cardShape,
-        border = BorderStroke(1.dp, tennisColors.cardBorder),
+        border = BorderStroke(if (isSelected) 2.dp else 1.dp, cardBorderColor),
         modifier = modifier
             .fillMaxWidth()
             .expressivePress(interactionSource, pressedScale = 0.98f)
             .clip(cardShape)
-            .clickable(
+            .semantics {
+                if (selectionMode) {
+                    selected = isSelected
+                }
+            }
+            .combinedClickable(
                 interactionSource = interactionSource,
                 indication = null,
-                role = Role.Button,
-                onClickLabel = stringResource(R.string.cd_open_match_details),
+                role = if (selectionMode) Role.Checkbox else Role.Button,
+                onClickLabel = clickLabel,
+                onLongClickLabel = if (onLongClick != null && !selectionMode) {
+                    stringResource(R.string.cd_select_match)
+                } else {
+                    null
+                },
+                onLongClick = if (onLongClick != null) {
+                    {
+                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                        onLongClick()
+                    }
+                } else {
+                    null
+                },
                 onClick = onClick,
             )
             .testTag("match_card_${match.id}"),
@@ -751,6 +975,14 @@ fun MatchSummaryCard(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
+                    if (selectionMode) {
+                        Icon(
+                            imageVector = if (isSelected) Icons.Rounded.CheckCircle else Icons.Rounded.RadioButtonUnchecked,
+                            contentDescription = null,
+                            tint = if (isSelected) MaterialTheme.colorScheme.primary else tennisColors.textMuted,
+                            modifier = Modifier.size(22.dp),
+                        )
+                    }
                     if (match.formatEnum == MatchFormat.DOUBLES) {
                         Surface(
                             color = tennisColors.tennisGreenSoft,

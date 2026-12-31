@@ -326,6 +326,7 @@ fun AddEditMatchScreen(
                         } else {
                             stringResource(R.string.match_edit_title)
                         },
+                        style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold,
                     )
                 },

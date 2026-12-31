@@ -464,10 +464,34 @@ class TennisRepository(
         Result.failure(e)
     }
 
+    suspend fun setMatchesArchived(matchIds: Collection<String>, archived: Boolean): Result<Unit> = try {
+        val uid = requireUserId()
+        val cleanIds = matchIds.filter { it.isNotBlank() }.distinct()
+        if (cleanIds.isEmpty()) return Result.success(Unit)
+        dao.setMatchesArchivedTransaction(uid, cleanIds, archived, System.currentTimeMillis())
+        Result.success(Unit)
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        Result.failure(e)
+    }
+
     suspend fun deleteMatch(matchId: String): Result<Unit> = try {
         val uid = requireUserId()
         require(matchId.isNotBlank())
         dao.softDeleteMatch(uid, matchId, System.currentTimeMillis())
+        Result.success(Unit)
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        Result.failure(e)
+    }
+
+    suspend fun deleteMatches(matchIds: Collection<String>): Result<Unit> = try {
+        val uid = requireUserId()
+        val cleanIds = matchIds.filter { it.isNotBlank() }.distinct()
+        if (cleanIds.isEmpty()) return Result.success(Unit)
+        dao.softDeleteMatchesTransaction(uid, cleanIds, System.currentTimeMillis())
         Result.success(Unit)
     } catch (e: CancellationException) {
         throw e

@@ -299,8 +299,25 @@ class TennisViewModel(
         }
     }
 
+    fun setMatchesArchived(matchIds: Collection<String>, archived: Boolean) {
+        viewModelScope.launch {
+            repository.setMatchesArchived(matchIds, archived)
+                .onFailure {
+                    _statusBanner.value = UiBannerMessage.Resource(resolveTennisErrorResId(it, R.string.error_archive_match))
+                }
+        }
+    }
+
     suspend fun deleteMatch(matchId: String): Result<Unit> {
         val res = repository.deleteMatch(matchId)
+        res.onFailure {
+            _statusBanner.value = UiBannerMessage.Resource(resolveTennisErrorResId(it, R.string.error_delete_match))
+        }
+        return res
+    }
+
+    suspend fun deleteMatches(matchIds: Collection<String>): Result<Unit> {
+        val res = repository.deleteMatches(matchIds)
         res.onFailure {
             _statusBanner.value = UiBannerMessage.Resource(resolveTennisErrorResId(it, R.string.error_delete_match))
         }

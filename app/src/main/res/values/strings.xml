@@ -64,8 +64,8 @@
     <!-- Players -->
     <string name="players_title">Players</string>
     <string name="players_search_hint">Search by name or club…</string>
-    <string name="players_sort_name">Sort: Name</string>
-    <string name="players_sort_matches">Sort: Most Matches</string>
+    <string name="players_sort_name_short">↓ Name</string>
+    <string name="players_sort_matches_short">↓ Matches</string>
     <string name="players_add_opponent">Add Player</string>
     <string name="players_matches_count">%1$d Matches</string>
     <string name="players_one_match">1 Match</string>
@@ -182,6 +182,13 @@
     <string name="matches_archive_confirm">Archive \"%1$s\"? It will move to the Archived tab.</string>
     <string name="matches_restore_confirm">Unarchive \"%1$s\" and move it back to Active?</string>
     <string name="matches_delete_confirm">Delete \"%1$s\"? You can restore it from Recently Deleted for 30 days.</string>
+    <string name="matches_selected_count">%1$d selected</string>
+    <string name="matches_select_all">Select all</string>
+    <string name="matches_deselect_all">Deselect all</string>
+    <string name="matches_share">Share</string>
+    <string name="matches_archive_multiple_confirm">Archive %1$d selected matches? They will move to the Archived tab.</string>
+    <string name="matches_restore_multiple_confirm">Unarchive %1$d selected matches and move them back to Active?</string>
+    <string name="matches_delete_multiple_confirm">Delete %1$d selected matches? You can restore them from Recently Deleted for 30 days.</string>
 
     <!-- Match Detail -->
     <string name="match_detail_title">Match Details</string>
@@ -190,7 +197,6 @@
     <string name="match_detail_share">Share</string>
     <string name="match_share_tiebreak_suffix"> (Tie-Break)</string>
     <string name="match_share_score">Score: %1$s</string>
-    <string name="match_share_surface">Surface: %1$s · %2$d min · %3$s</string>
     <string name="match_share_location">Location: %1$s</string>
     <string name="match_share_error">No app available to share this match.</string>
     <string name="match_detail_edit">Edit</string>
@@ -350,4 +356,7 @@
     <string name="cd_clear_nationality">Clear nationality</string>
     <string name="cd_generic_flag">United Nations flag</string>
     <string name="cd_winner_indicator">Winner</string>
+    <string name="cd_exit_selection">Exit selection mode</string>
+    <string name="cd_select_match">Select match</string>
+    <string name="cd_deselect_match">Deselect match</string>
 </resources>

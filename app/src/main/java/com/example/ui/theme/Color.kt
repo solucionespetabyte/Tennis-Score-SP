@@ -3,18 +3,23 @@ package com.example.ui.theme
 import androidx.compose.ui.graphics.Color
 
 // Pantone Color of the Year 2027 — Aqua Splash: "Pool Party" Palette
-val VibrantOrange = Color(0xFFFF7420)    // PANTONE 16-1364 TCX
 val RacingRed = Color(0xFFBD162C)        // PANTONE 19-1763 TCX
-val JasmineGreen = Color(0xFF7EC845)     // PANTONE 15-0545 TCX
-val AquaSplash = Color(0xFF85CED1)       // PANTONE 14-4812 TCX
-val BajaBlue = Color(0xFF5F6DB0)         // PANTONE 18-3946 TCX
+val VibrantOrange = Color(0xFFFF7420)    // PANTONE 16-1364 TCX
 val SparklingGrape = Color(0xFF763374)   // PANTONE 19-3336 TCX
+val FruitDove = Color(0xFFCF5C78)        // PANTONE 17-1926 TCX
+val JasmineGreen = Color(0xFF7EC845)     // PANTONE 15-0545 TCX
+val BajaBlue = Color(0xFF5F6DB0)         // PANTONE 18-3946 TCX
+val SummerSun = Color(0xFFF1DC3B)        // PANTONE 12-0650 TCX
+val AquaSplash = Color(0xFF85CED1)       // PANTONE 14-4812 TCX
 
-// Accessible Light & Dark Derivations from Pool Party
+// Accessible Light Derivations from Pool Party
 val DeepPoolInk = Color(0xFF121830)
-val BajaBlueDeep = Color(0xFF475496)
+val AquaSplashDeep = Color(0xFF1E757A)     // High-contrast Aqua Splash for text/icons/borders
 val AquaSplashSoft = Color(0xFFD8F2F3)
+val BajaBlueSoft = Color(0xFFE3E7F7)
 val FruitDoveDeep = Color(0xFFA63A56)
+val FruitDoveSoft = Color(0xFFFCE2E8)
+val FruitDoveInk = Color(0xFF3D101C)
 
 val LightBackground = Color(0xFFF8F7F2)    // Luminous sunlit mist
 val LightCard = Color(0xFFFFFFFF)
@@ -29,8 +34,8 @@ val SuccessJasmineSoft = Color(0xFFE4F5D6)
 val WarningRacing = RacingRed              // High-contrast Racing Red
 val WarningRacingSoft = Color(0xFFFCE1E5)
 
-val TieOrangeAmber = Color(0xFFC44B05)     // High-contrast Vibrant Orange
-val TieOrangeAmberSoft = Color(0xFFFFE9DA)
+val SummerSunInk = Color(0xFF6B5900)       // High-contrast Summer Sun for text/badges
+val SummerSunSoft = Color(0xFFFDF7CB)
 
 val SurfaceHardColor = BajaBlue
 val SurfaceClayColor = VibrantOrange

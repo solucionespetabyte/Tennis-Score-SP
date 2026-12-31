@@ -1,9 +1,14 @@
 package com.example.ui.screens
 
+import android.content.Intent
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -25,14 +30,16 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Archive
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.Deselect
 import androidx.compose.material.icons.rounded.FilterList
 import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.SelectAll
+import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.SportsTennis
 import androidx.compose.material.icons.rounded.Unarchive
 import androidx.compose.material3.ButtonDefaults
@@ -46,6 +53,8 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -56,6 +65,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -73,9 +83,13 @@ import com.example.data.model.MatchResult
 import com.example.ui.components.ExpressiveChipButton
 import com.example.ui.components.ExpressiveConfirmDialog
 import com.example.ui.components.ExpressiveTextButton
+import com.example.ui.components.HeaderCircleIconButton
 import com.example.ui.components.MatchSummaryCard
+import com.example.ui.components.ScreenCompactHeader
 import com.example.ui.components.expressiveEffectSpring
 import com.example.ui.components.expressivePress
+import com.example.ui.components.formatMatchesShareText
+import com.example.ui.components.rememberAppLocale
 import com.example.ui.components.rememberExpressiveShape
 import com.example.ui.theme.LocalTennisColors
 import com.example.ui.viewmodel.UiState
@@ -93,10 +107,26 @@ fun MatchesScreen(
     playerNationalities: Map<String, String?> = emptyMap(),
     onMatchClick: (String) -> Unit,
     onSetArchived: (String, Boolean) -> Unit,
+    onSetMatchesArchived: (Collection<String>, Boolean) -> Unit = { ids, archived ->
+        ids.forEach { onSetArchived(it, archived) }
+    },
     onDeleteMatch: suspend (String) -> Result<Unit>,
+    onDeleteMatches: suspend (Collection<String>) -> Result<Unit> = { ids ->
+        var lastResult: Result<Unit> = Result.success(Unit)
+        for (id in ids) {
+            lastResult = onDeleteMatch(id)
+            if (lastResult.isFailure) break
+        }
+        lastResult
+    },
+    onStatusMessage: (String) -> Unit = {},
+    onSelectionModeChanged: (Boolean) -> Unit = {},
 ) {
     val tennisColors = LocalTennisColors.current
+    val context = LocalContext.current
+    val appLocale = rememberAppLocale()
     val scope = rememberCoroutineScope()
+    val shareError = stringResource(R.string.match_share_error)
 
     var query by rememberSaveable { mutableStateOf("") }
     var showArchived by rememberSaveable { mutableStateOf(false) }
@@ -107,7 +137,9 @@ fun MatchesScreen(
     var sortMode by rememberSaveable { mutableStateOf(MatchesSort.NEWEST) }
     var showSearch by rememberSaveable { mutableStateOf(false) }
     var showFilters by rememberSaveable { mutableStateOf(false) }
+    var selectedIdsList by rememberSaveable { mutableStateOf(emptyList<String>()) }
     var pendingMatchAction by remember { mutableStateOf<Pair<MatchRecord, PendingMatchAction>?>(null) }
+    var pendingBulkAction by remember { mutableStateOf<PendingMatchAction?>(null) }
     val activeFilterCount = listOfNotNull(
         surfaceFilter,
         resultFilter,
@@ -146,6 +178,35 @@ fun MatchesScreen(
             MatchesSort.DURATION -> list.sortedByDescending { it.durationMinutes }
         }
     }
+    val selectedIdSet = remember(selectedIdsList) { selectedIdsList.toSet() }
+    val selectedMatches = remember(filtered, selectedIdSet) {
+        filtered.filter { it.id in selectedIdSet }
+    }
+    val isSelectionMode = selectedIdSet.isNotEmpty()
+    val allVisibleSelected = filtered.isNotEmpty() && filtered.all { it.id in selectedIdSet }
+
+    val toggleSelection: (String) -> Unit = { matchId ->
+        selectedIdsList = if (matchId in selectedIdSet) {
+            selectedIdsList.filterNot { it == matchId }
+        } else {
+            selectedIdsList + matchId
+        }
+    }
+    val clearSelection: () -> Unit = {
+        selectedIdsList = emptyList()
+        pendingBulkAction = null
+    }
+
+    LaunchedEffect(isSelectionMode) {
+        onSelectionModeChanged(isSelectionMode)
+    }
+    DisposableEffect(Unit) {
+        onDispose { onSelectionModeChanged(false) }
+    }
+
+    BackHandler(enabled = isSelectionMode) {
+        clearSelection()
+    }
 
     BoxWithConstraints(
         modifier = Modifier.fillMaxSize(),
@@ -174,7 +235,21 @@ fun MatchesScreen(
                 .fillMaxHeight()
                 .statusBarsPadding(),
         ) {
-            if (isLandscapeCompact) {
+            if (isSelectionMode) {
+                MatchesSelectionHeaderBar(
+                    selectedCount = selectedMatches.size,
+                    allSelected = allVisibleSelected,
+                    horizontalPadding = horizontalPadding,
+                    onClose = clearSelection,
+                    onToggleSelectAll = {
+                        selectedIdsList = if (allVisibleSelected) {
+                            emptyList()
+                        } else {
+                            filtered.map { it.id }
+                        }
+                    },
+                )
+            } else if (isLandscapeCompact) {
                 // Compact single-row landscape header
                 Row(
                     modifier = Modifier
@@ -192,7 +267,12 @@ fun MatchesScreen(
                     )
                     MatchesSegmentedTabs(
                         showArchived = showArchived,
-                        onSelectArchived = { showArchived = it },
+                        onSelectArchived = {
+                            if (showArchived != it) {
+                                showArchived = it
+                                clearSelection()
+                            }
+                        },
                         compact = true,
                         modifier = Modifier
                             .weight(1f)
@@ -210,23 +290,11 @@ fun MatchesScreen(
                     )
                 }
             } else {
-                // Compact portrait header matching landscape hide/show pattern
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = horizontalPadding)
-                        .padding(top = 10.dp, bottom = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                // Compact portrait header unified across all main screens
+                ScreenCompactHeader(
+                    title = stringResource(R.string.matches_title),
+                    horizontalPadding = horizontalPadding,
                 ) {
-                    Text(
-                        text = stringResource(R.string.matches_title),
-                        style = MaterialTheme.typography.headlineSmall,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f),
-                    )
                     MatchesHeaderControls(
                         showSearch = showSearch,
                         hasQuery = query.isNotBlank(),
@@ -240,7 +308,12 @@ fun MatchesScreen(
                 }
                 MatchesSegmentedTabs(
                     showArchived = showArchived,
-                    onSelectArchived = { showArchived = it },
+                    onSelectArchived = {
+                        if (showArchived != it) {
+                            showArchived = it
+                            clearSelection()
+                        }
+                    },
                     compact = true,
                     modifier = Modifier
                         .fillMaxWidth()
@@ -249,7 +322,7 @@ fun MatchesScreen(
                 )
             }
 
-            AnimatedVisibility(visible = showSearch) {
+            AnimatedVisibility(visible = showSearch && !isSelectionMode) {
                 OutlinedTextField(
                     value = query,
                     onValueChange = { query = it },
@@ -281,7 +354,7 @@ fun MatchesScreen(
                 )
             }
 
-            AnimatedVisibility(visible = showFilters) {
+            AnimatedVisibility(visible = showFilters && !isSelectionMode) {
                 MatchesFilterChipsRow(
                     surfaceFilter = surfaceFilter,
                     resultFilter = resultFilter,
@@ -376,71 +449,88 @@ fun MatchesScreen(
                     } else {
                         LazyColumn(
                             modifier = Modifier.fillMaxSize(),
-                            contentPadding = PaddingValues(horizontal = horizontalPadding, vertical = 10.dp),
+                            contentPadding = PaddingValues(
+                                start = horizontalPadding,
+                                end = horizontalPadding,
+                                top = 10.dp,
+                                bottom = if (isSelectionMode) 96.dp else 10.dp,
+                            ),
                             verticalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
                             items(filtered, key = { it.id }) { match ->
+                                val isSelected = match.id in selectedIdSet
                                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                     MatchSummaryCard(
                                         match = match,
                                         userDisplayName = userDisplayName,
                                         userNationality = userNationality,
                                         playerNationalities = playerNationalities,
-                                        onClick = { onMatchClick(match.id) },
+                                        selectionMode = isSelectionMode,
+                                        isSelected = isSelected,
+                                        onLongClick = { toggleSelection(match.id) },
+                                        onClick = {
+                                            if (isSelectionMode) {
+                                                toggleSelection(match.id)
+                                            } else {
+                                                onMatchClick(match.id)
+                                            }
+                                        },
                                     )
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
-                                        horizontalArrangement = Arrangement.End,
-                                    ) {
-                                        ExpressiveTextButton(
-                                            onClick = {
-                                                pendingMatchAction = match to if (match.archived) {
-                                                    PendingMatchAction.UNARCHIVE
-                                                } else {
-                                                    PendingMatchAction.ARCHIVE
-                                                }
-                                            },
-                                            colors = ButtonDefaults.textButtonColors(
-                                                contentColor = MaterialTheme.colorScheme.onSurface,
-                                            ),
-                                            modifier = Modifier.testTag("match_archive_button_${match.id}"),
+                                    if (!isSelectionMode) {
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
+                                            horizontalArrangement = Arrangement.End,
                                         ) {
-                                            Icon(
-                                                imageVector = if (match.archived) Icons.Rounded.Unarchive else Icons.Rounded.Archive,
-                                                contentDescription = null,
-                                                modifier = Modifier.size(16.dp),
-                                            )
-                                            Text(
-                                                text = if (match.archived) {
-                                                    stringResource(R.string.matches_restore)
-                                                } else {
-                                                    stringResource(R.string.matches_archive)
+                                            ExpressiveTextButton(
+                                                onClick = {
+                                                    pendingMatchAction = match to if (match.archived) {
+                                                        PendingMatchAction.UNARCHIVE
+                                                    } else {
+                                                        PendingMatchAction.ARCHIVE
+                                                    }
                                                 },
-                                                fontWeight = FontWeight.Bold,
-                                                modifier = Modifier.padding(start = 4.dp),
-                                            )
-                                        }
-                                        ExpressiveTextButton(
-                                            onClick = {
-                                                pendingMatchAction = match to PendingMatchAction.DELETE
-                                            },
-                                            colors = ButtonDefaults.textButtonColors(
-                                                contentColor = tennisColors.warning,
-                                            ),
-                                            modifier = Modifier.testTag("match_delete_button_${match.id}"),
-                                        ) {
-                                            Icon(
-                                                imageVector = Icons.Rounded.DeleteOutline,
-                                                contentDescription = null,
-                                                tint = tennisColors.warning,
-                                                modifier = Modifier.size(16.dp),
-                                            )
-                                            Text(
-                                                text = stringResource(R.string.matches_delete),
-                                                color = tennisColors.warning,
-                                                fontWeight = FontWeight.Bold,
-                                                modifier = Modifier.padding(start = 4.dp),
-                                            )
+                                                colors = ButtonDefaults.textButtonColors(
+                                                    contentColor = MaterialTheme.colorScheme.onSurface,
+                                                ),
+                                                modifier = Modifier.testTag("match_archive_button_${match.id}"),
+                                            ) {
+                                                Icon(
+                                                    imageVector = if (match.archived) Icons.Rounded.Unarchive else Icons.Rounded.Archive,
+                                                    contentDescription = null,
+                                                    modifier = Modifier.size(16.dp),
+                                                )
+                                                Text(
+                                                    text = if (match.archived) {
+                                                        stringResource(R.string.matches_restore)
+                                                    } else {
+                                                        stringResource(R.string.matches_archive)
+                                                    },
+                                                    fontWeight = FontWeight.Bold,
+                                                    modifier = Modifier.padding(start = 4.dp),
+                                                )
+                                            }
+                                            ExpressiveTextButton(
+                                                onClick = {
+                                                    pendingMatchAction = match to PendingMatchAction.DELETE
+                                                },
+                                                colors = ButtonDefaults.textButtonColors(
+                                                    contentColor = tennisColors.warning,
+                                                ),
+                                                modifier = Modifier.testTag("match_delete_button_${match.id}"),
+                                            ) {
+                                                Icon(
+                                                    imageVector = Icons.Rounded.DeleteOutline,
+                                                    contentDescription = null,
+                                                    tint = tennisColors.warning,
+                                                    modifier = Modifier.size(16.dp),
+                                                )
+                                                Text(
+                                                    text = stringResource(R.string.matches_delete),
+                                                    color = tennisColors.warning,
+                                                    fontWeight = FontWeight.Bold,
+                                                    modifier = Modifier.padding(start = 4.dp),
+                                                )
+                                            }
                                         }
                                     }
                                 }
@@ -449,6 +539,48 @@ fun MatchesScreen(
                     }
                 }
             }
+        }
+
+        AnimatedVisibility(
+            visible = isSelectionMode && selectedMatches.isNotEmpty(),
+            enter = fadeIn() + slideInVertically(initialOffsetY = { it / 2 }),
+            exit = fadeOut() + slideOutVertically(targetOffsetY = { it / 2 }),
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .widthIn(max = containerMaxWidth)
+                .fillMaxWidth()
+                .padding(horizontal = horizontalPadding, vertical = 12.dp),
+        ) {
+            MatchesBulkActionBar(
+                showArchived = showArchived,
+                onShare = {
+                    val shareText = formatMatchesShareText(
+                        context = context,
+                        matches = selectedMatches,
+                        userDisplayName = userDisplayName,
+                        locale = appLocale,
+                    )
+                    val sendIntent = Intent(Intent.ACTION_SEND).apply {
+                        type = "text/plain"
+                        putExtra(Intent.EXTRA_TEXT, shareText)
+                    }
+                    try {
+                        context.startActivity(Intent.createChooser(sendIntent, null))
+                    } catch (_: Exception) {
+                        onStatusMessage(shareError)
+                    }
+                },
+                onArchiveOrRestore = {
+                    pendingBulkAction = if (showArchived) {
+                        PendingMatchAction.UNARCHIVE
+                    } else {
+                        PendingMatchAction.ARCHIVE
+                    }
+                },
+                onDelete = {
+                    pendingBulkAction = PendingMatchAction.DELETE
+                },
+            )
         }
     }
 
@@ -487,6 +619,209 @@ fun MatchesScreen(
             },
             onDismiss = { pendingMatchAction = null },
         )
+    }
+
+    pendingBulkAction?.let { action ->
+        val ids = selectedMatches.map { it.id }
+        val count = ids.size
+        val (title, message, isDestructive) = when (action) {
+            PendingMatchAction.ARCHIVE -> Triple(
+                stringResource(R.string.matches_archive),
+                stringResource(R.string.matches_archive_multiple_confirm, count),
+                false,
+            )
+            PendingMatchAction.UNARCHIVE -> Triple(
+                stringResource(R.string.matches_restore),
+                stringResource(R.string.matches_restore_multiple_confirm, count),
+                false,
+            )
+            PendingMatchAction.DELETE -> Triple(
+                stringResource(R.string.matches_delete),
+                stringResource(R.string.matches_delete_multiple_confirm, count),
+                true,
+            )
+        }
+        ExpressiveConfirmDialog(
+            title = title,
+            message = message,
+            confirmLabel = stringResource(R.string.action_yes),
+            dismissLabel = stringResource(R.string.action_no),
+            isDestructive = isDestructive,
+            onConfirm = {
+                pendingBulkAction = null
+                clearSelection()
+                when (action) {
+                    PendingMatchAction.ARCHIVE -> onSetMatchesArchived(ids, true)
+                    PendingMatchAction.UNARCHIVE -> onSetMatchesArchived(ids, false)
+                    PendingMatchAction.DELETE -> scope.launch { onDeleteMatches(ids) }
+                }
+            },
+            onDismiss = { pendingBulkAction = null },
+        )
+    }
+}
+
+@Composable
+private fun MatchesSelectionHeaderBar(
+    selectedCount: Int,
+    allSelected: Boolean,
+    horizontalPadding: Dp,
+    onClose: () -> Unit,
+    onToggleSelectAll: () -> Unit,
+) {
+    val tennisColors = LocalTennisColors.current
+    Surface(
+        color = tennisColors.tennisGreenSoft.copy(alpha = 0.7f),
+        shape = RoundedCornerShape(18.dp),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = horizontalPadding, vertical = 8.dp)
+            .testTag("matches_selection_header"),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 4.dp, vertical = 2.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            IconButton(
+                onClick = onClose,
+                modifier = Modifier.testTag("matches_selection_close"),
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Close,
+                    contentDescription = stringResource(R.string.cd_exit_selection),
+                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                )
+            }
+            Text(
+                text = stringResource(R.string.matches_selected_count, selectedCount),
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+            IconButton(
+                onClick = onToggleSelectAll,
+                modifier = Modifier.testTag("matches_selection_toggle_all"),
+            ) {
+                Icon(
+                    imageVector = if (allSelected) Icons.Rounded.Deselect else Icons.Rounded.SelectAll,
+                    contentDescription = stringResource(
+                        if (allSelected) R.string.matches_deselect_all else R.string.matches_select_all
+                    ),
+                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun MatchesBulkActionBar(
+    showArchived: Boolean,
+    onShare: () -> Unit,
+    onArchiveOrRestore: () -> Unit,
+    onDelete: () -> Unit,
+) {
+    val tennisColors = LocalTennisColors.current
+    Surface(
+        color = MaterialTheme.colorScheme.surface,
+        shape = RoundedCornerShape(24.dp),
+        tonalElevation = 6.dp,
+        shadowElevation = 8.dp,
+        border = BorderStroke(1.dp, tennisColors.cardBorder),
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("matches_bulk_action_bar"),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 8.dp, vertical = 6.dp),
+            horizontalArrangement = Arrangement.SpaceEvenly,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            BulkActionBarButton(
+                icon = Icons.Rounded.Share,
+                label = stringResource(R.string.matches_share),
+                contentColor = MaterialTheme.colorScheme.primary,
+                onClick = onShare,
+                modifier = Modifier
+                    .weight(1f)
+                    .testTag("matches_bulk_share_button"),
+            )
+            BulkActionBarButton(
+                icon = if (showArchived) Icons.Rounded.Unarchive else Icons.Rounded.Archive,
+                label = stringResource(
+                    if (showArchived) R.string.matches_restore else R.string.matches_archive
+                ),
+                contentColor = MaterialTheme.colorScheme.onSurface,
+                onClick = onArchiveOrRestore,
+                modifier = Modifier
+                    .weight(1f)
+                    .testTag("matches_bulk_archive_button"),
+            )
+            BulkActionBarButton(
+                icon = Icons.Rounded.DeleteOutline,
+                label = stringResource(R.string.matches_delete),
+                contentColor = tennisColors.warning,
+                onClick = onDelete,
+                modifier = Modifier
+                    .weight(1f)
+                    .testTag("matches_bulk_delete_button"),
+            )
+        }
+    }
+}
+
+@Composable
+private fun BulkActionBarButton(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    label: String,
+    contentColor: Color,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val shape = RoundedCornerShape(16.dp)
+    Surface(
+        color = Color.Transparent,
+        shape = shape,
+        modifier = modifier
+            .minimumInteractiveComponentSize()
+            .expressivePress(interactionSource, pressedScale = 0.95f)
+            .clip(shape)
+            .clickable(
+                interactionSource = interactionSource,
+                role = Role.Button,
+                onClick = onClick,
+            ),
+    ) {
+        Column(
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = contentColor,
+                modifier = Modifier.size(20.dp),
+            )
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.Bold,
+                color = contentColor,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
     }
 }
 
@@ -582,82 +917,27 @@ private fun MatchesHeaderControls(
     sortLabel: String,
     onCycleSort: () -> Unit,
 ) {
-    val tennisColors = LocalTennisColors.current
-    val searchHighlighted = showSearch || hasQuery
-    IconButton(
+    HeaderCircleIconButton(
+        icon = Icons.Rounded.Search,
+        contentDescription = stringResource(
+            if (showSearch) R.string.matches_search_hide else R.string.matches_search_show
+        ),
+        active = showSearch || hasQuery,
+        showDot = hasQuery && !showSearch,
         onClick = onToggleSearch,
         modifier = Modifier.testTag("matches_search_toggle"),
-    ) {
-        Box(contentAlignment = Alignment.Center) {
-            Surface(
-                color = if (searchHighlighted) tennisColors.tennisGreen else MaterialTheme.colorScheme.surfaceVariant,
-                shape = CircleShape,
-                modifier = Modifier.size(36.dp),
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(
-                        imageVector = Icons.Rounded.Search,
-                        contentDescription = stringResource(
-                            if (showSearch) R.string.matches_search_hide else R.string.matches_search_show
-                        ),
-                        tint = if (searchHighlighted) tennisColors.onTennisGreen else MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(18.dp),
-                    )
-                }
-            }
-            if (hasQuery && !showSearch) {
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.TopEnd)
-                        .size(8.dp)
-                        .clip(CircleShape)
-                        .background(tennisColors.warning),
-                )
-            }
-        }
-    }
+    )
 
-    val filtersHighlighted = showFilters || activeFilterCount > 0
-    IconButton(
+    HeaderCircleIconButton(
+        icon = Icons.Rounded.FilterList,
+        contentDescription = stringResource(
+            if (showFilters) R.string.matches_filters_hide else R.string.matches_filters_show
+        ),
+        active = showFilters || activeFilterCount > 0,
+        badgeCount = activeFilterCount,
         onClick = onToggleFilters,
         modifier = Modifier.testTag("matches_filters_toggle"),
-    ) {
-        Box(contentAlignment = Alignment.Center) {
-            Surface(
-                color = if (filtersHighlighted) tennisColors.tennisGreen else MaterialTheme.colorScheme.surfaceVariant,
-                shape = CircleShape,
-                modifier = Modifier.size(36.dp),
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(
-                        imageVector = Icons.Rounded.FilterList,
-                        contentDescription = stringResource(
-                            if (showFilters) R.string.matches_filters_hide else R.string.matches_filters_show
-                        ),
-                        tint = if (filtersHighlighted) tennisColors.onTennisGreen else MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(18.dp),
-                    )
-                }
-            }
-            if (activeFilterCount > 0) {
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.TopEnd)
-                        .size(15.dp)
-                        .clip(CircleShape)
-                        .background(tennisColors.warning),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        text = activeFilterCount.toString(),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = Color.White,
-                        fontWeight = FontWeight.Bold,
-                    )
-                }
-            }
-        }
-    }
+    )
 
     ExpressiveTextButton(
         onClick = onCycleSort,

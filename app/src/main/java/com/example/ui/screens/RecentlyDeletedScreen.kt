@@ -85,7 +85,7 @@ fun RecentlyDeletedScreen(
                 title = {
                     Text(
                         text = stringResource(R.string.profile_recently_deleted),
-                        style = MaterialTheme.typography.titleMedium,
+                        style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold,
                     )
                 },

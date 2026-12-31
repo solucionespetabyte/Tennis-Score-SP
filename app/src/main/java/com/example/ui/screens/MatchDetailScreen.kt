@@ -55,10 +55,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
-import com.example.data.model.CourtSurface
-import com.example.data.model.MatchFormat
 import com.example.data.model.MatchRecord
-import com.example.data.model.MatchResult
 import com.example.ui.components.ExpressiveButton
 import com.example.ui.components.ExpressiveConfirmDialog
 import com.example.ui.components.ExpressiveOutlinedButton
@@ -67,6 +64,7 @@ import com.example.ui.components.ResultBadge
 import com.example.ui.components.SurfaceBadge
 import com.example.ui.components.TieBreakBadge
 import com.example.ui.components.formatMatchDateTime
+import com.example.ui.components.formatMatchShareText
 import com.example.ui.components.ratingEmoji
 import com.example.ui.components.rememberAppLocale
 import com.example.ui.theme.LocalTennisColors
@@ -94,7 +92,13 @@ fun MatchDetailScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(stringResource(R.string.match_detail_title), fontWeight = FontWeight.Bold) },
+                title = {
+                    Text(
+                        text = stringResource(R.string.match_detail_title),
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold,
+                    )
+                },
                 navigationIcon = {
                     IconButton(onClick = onBack, modifier = Modifier.testTag("match_detail_back")) {
                         Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = stringResource(R.string.action_back))
@@ -104,44 +108,12 @@ fun MatchDetailScreen(
                     if (match != null) {
                         IconButton(
                             onClick = {
-                                val titleLine = if (match.formatEnum == MatchFormat.DOUBLES) {
-                                    match.doublesDetailSubtitle(userDisplayName)
-                                } else {
-                                    "$userDisplayName vs ${match.opponentName}"
-                                }
-                                val resultLabel = when (match.resultEnum) {
-                                    MatchResult.WON -> context.getString(R.string.result_won)
-                                    MatchResult.LOST -> context.getString(R.string.result_lost)
-                                    MatchResult.TIED -> context.getString(R.string.result_tied)
-                                    MatchResult.INCOMPLETE -> context.getString(R.string.result_incomplete)
-                                }
-                                val surfaceLabel = when (match.surfaceEnum) {
-                                    CourtSurface.HARD -> context.getString(R.string.surface_hard)
-                                    CourtSurface.CLAY -> context.getString(R.string.surface_clay)
-                                    CourtSurface.GRASS -> context.getString(R.string.surface_grass)
-                                    CourtSurface.OTHER -> context.getString(R.string.surface_other)
-                                }
-                                val tbText = if (match.decidedByTieBreak) {
-                                    context.getString(R.string.match_share_tiebreak_suffix)
-                                } else {
-                                    ""
-                                }
-                                val shareText = buildString {
-                                    appendLine("TennisScoreSP · $resultLabel$tbText")
-                                    appendLine(titleLine)
-                                    appendLine(context.getString(R.string.match_share_score, match.scoreSummary))
-                                    appendLine(
-                                        context.getString(
-                                            R.string.match_share_surface,
-                                            surfaceLabel,
-                                            match.durationMinutes.toInt(),
-                                            formatMatchDateTime(match.matchDateMillis, appLocale),
-                                        )
-                                    )
-                                    if (!match.location.isNullOrBlank()) {
-                                        appendLine(context.getString(R.string.match_share_location, match.location))
-                                    }
-                                }
+                                val shareText = formatMatchShareText(
+                                    context = context,
+                                    match = match,
+                                    userDisplayName = userDisplayName,
+                                    locale = appLocale,
+                                )
                                 val sendIntent = Intent(Intent.ACTION_SEND).apply {
                                     type = "text/plain"
                                     putExtra(Intent.EXTRA_TEXT, shareText)

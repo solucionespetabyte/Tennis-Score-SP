@@ -1,19 +1,17 @@
 package com.example.ui.screens
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -23,6 +21,7 @@ import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Groups
 import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -42,15 +41,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.data.model.MatchRecord
 import com.example.data.model.Opponent
 import com.example.data.model.TennisAnalytics
-import com.example.ui.components.ExpressiveButton
-import com.example.ui.components.ExpressiveChipButton
+import com.example.ui.components.ExpressiveTextButton
+import com.example.ui.components.HeaderCircleIconButton
 import com.example.ui.components.OpponentListCard
+import com.example.ui.components.ScreenCompactHeader
 import com.example.ui.theme.LocalTennisColors
 import com.example.ui.viewmodel.UiState
 
@@ -66,6 +65,7 @@ fun PlayersScreen(
     val tennisColors = LocalTennisColors.current
     var query by rememberSaveable { mutableStateOf("") }
     var sortMode by rememberSaveable { mutableStateOf(PlayersSort.NAME) }
+    var showSearch by rememberSaveable { mutableStateOf(false) }
 
     val allMatches = (matchesState as? UiState.Success)?.data ?: emptyList()
     val opponents = (opponentsState as? UiState.Success)?.data ?: emptyList()
@@ -97,81 +97,82 @@ fun PlayersScreen(
                 .fillMaxHeight()
                 .statusBarsPadding(),
         ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 20.dp, vertical = 14.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
+            ScreenCompactHeader(
+                title = stringResource(R.string.players_title),
             ) {
-                Text(
-                    text = stringResource(R.string.players_title),
-                    style = MaterialTheme.typography.headlineLarge,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f),
+                HeaderCircleIconButton(
+                    icon = Icons.Rounded.Search,
+                    contentDescription = stringResource(
+                        if (showSearch) R.string.matches_search_hide else R.string.matches_search_show
+                    ),
+                    active = showSearch || query.isNotBlank(),
+                    showDot = query.isNotBlank() && !showSearch,
+                    onClick = { showSearch = !showSearch },
+                    modifier = Modifier.testTag("players_search_toggle"),
                 )
-                Spacer(modifier = Modifier.width(12.dp))
-                ExpressiveButton(
+                HeaderCircleIconButton(
+                    icon = Icons.Rounded.Add,
+                    contentDescription = stringResource(R.string.players_add_opponent),
+                    active = true,
                     onClick = onCreateOpponentClick,
-                    restingRadius = 20.dp,
-                    pressedRadius = 12.dp,
                     modifier = Modifier.testTag("add_player_button"),
+                )
+                ExpressiveTextButton(
+                    onClick = {
+                        sortMode = if (sortMode == PlayersSort.NAME) {
+                            PlayersSort.MOST_MATCHES
+                        } else {
+                            PlayersSort.NAME
+                        }
+                    },
+                    colors = ButtonDefaults.textButtonColors(
+                        contentColor = MaterialTheme.colorScheme.onBackground,
+                    ),
+                    modifier = Modifier.testTag("players_sort_toggle"),
                 ) {
-                    Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(modifier = Modifier.width(6.dp))
                     Text(
-                        text = stringResource(R.string.players_add_opponent),
+                        text = stringResource(
+                            if (sortMode == PlayersSort.NAME) {
+                                R.string.players_sort_name_short
+                            } else {
+                                R.string.players_sort_matches_short
+                            }
+                        ),
                         fontWeight = FontWeight.Bold,
+                        maxLines = 1,
                     )
                 }
             }
 
-            OutlinedTextField(
-                value = query,
-                onValueChange = { query = it },
-                placeholder = { Text(stringResource(R.string.players_search_hint)) },
-                leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
-                trailingIcon = {
-                    if (query.isNotEmpty()) {
-                        IconButton(onClick = { query = "" }) {
-                            Icon(
-                                Icons.Rounded.Close,
-                                contentDescription = stringResource(R.string.cd_clear_search),
-                            )
+            AnimatedVisibility(visible = showSearch) {
+                OutlinedTextField(
+                    value = query,
+                    onValueChange = { query = it },
+                    placeholder = { Text(stringResource(R.string.players_search_hint)) },
+                    leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
+                    trailingIcon = {
+                        if (query.isNotEmpty()) {
+                            IconButton(onClick = { query = "" }) {
+                                Icon(
+                                    Icons.Rounded.Close,
+                                    contentDescription = stringResource(R.string.cd_clear_search),
+                                )
+                            }
                         }
-                    }
-                },
-                singleLine = true,
-                shape = RoundedCornerShape(18.dp),
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedContainerColor = MaterialTheme.colorScheme.surface,
-                    unfocusedContainerColor = MaterialTheme.colorScheme.surface,
-                    unfocusedBorderColor = tennisColors.cardBorder,
-                    focusedBorderColor = MaterialTheme.colorScheme.primary,
-                ),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 20.dp)
-                    .testTag("players_search_input"),
-            )
-
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 20.dp, vertical = 10.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                ExpressiveChipButton(
-                    selected = sortMode == PlayersSort.NAME,
-                    onClick = { sortMode = PlayersSort.NAME },
-                    label = stringResource(R.string.players_sort_name),
-                )
-                ExpressiveChipButton(
-                    selected = sortMode == PlayersSort.MOST_MATCHES,
-                    onClick = { sortMode = PlayersSort.MOST_MATCHES },
-                    label = stringResource(R.string.players_sort_matches),
+                    },
+                    singleLine = true,
+                    shape = RoundedCornerShape(18.dp),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedContainerColor = MaterialTheme.colorScheme.surface,
+                        unfocusedContainerColor = MaterialTheme.colorScheme.surface,
+                        unfocusedBorderColor = tennisColors.cardBorder,
+                        focusedBorderColor = MaterialTheme.colorScheme.primary,
+                    ),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 20.dp)
+                        .padding(bottom = 8.dp)
+                        .testTag("players_search_input"),
                 )
             }
 

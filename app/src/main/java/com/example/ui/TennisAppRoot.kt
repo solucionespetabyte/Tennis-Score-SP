@@ -4,6 +4,7 @@ import android.content.Context
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
+import androidx.activity.compose.BackHandler
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
@@ -14,6 +15,8 @@ import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.BarChart
@@ -48,7 +51,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
-import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -83,7 +85,15 @@ import com.example.ui.viewmodel.TennisViewModel
 import com.example.ui.viewmodel.UiBannerMessage
 import com.example.ui.viewmodel.UiState
 import com.google.firebase.auth.FirebaseUser
+import kotlinx.coroutines.launch
 
+private const val ROUTE_MAIN_TABS = "main_tabs"
+private val MAIN_PAGER_TABS = listOf(
+    BottomTab.HOME,
+    BottomTab.MATCHES,
+    BottomTab.PLAYERS,
+    BottomTab.STATS,
+)
 private const val ROUTE_CREATE_OPPONENT = "opponent_form?opponentId={opponentId}"
 private const val ROUTE_OPPONENT_PROFILE = "opponent_profile/{opponentId}"
 private const val ROUTE_ADD_EDIT_MATCH = "match_form?matchId={matchId}"
@@ -198,12 +208,12 @@ fun TennisAppAuthenticatedRoot(
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route
 
-    val showChromeNav = currentRoute in listOf(
-        BottomTab.HOME.route,
-        BottomTab.PLAYERS.route,
-        BottomTab.MATCHES.route,
-        BottomTab.STATS.route,
-    )
+    val pagerState = rememberPagerState(initialPage = 0, pageCount = { MAIN_PAGER_TABS.size })
+    var isMatchesSelectionMode by remember { mutableStateOf(false) }
+
+    val showChromeNav = currentRoute == ROUTE_MAIN_TABS
+    val activeTab = MAIN_PAGER_TABS.getOrElse(pagerState.currentPage) { BottomTab.HOME }
+    val activeTabRoute = activeTab.route
 
     val isOnline = rememberIsOnline()
     val context = LocalContext.current
@@ -226,12 +236,12 @@ fun TennisAppAuthenticatedRoot(
         if (tab == BottomTab.ADD_MATCH) {
             navController.navigate("match_form")
         } else {
-            navController.navigate(tab.route) {
-                popUpTo(navController.graph.findStartDestination().id) {
-                    saveState = true
-                }
-                launchSingleTop = true
-                restoreState = true
+            val targetPage = MAIN_PAGER_TABS.indexOf(tab).coerceAtLeast(0)
+            if (currentRoute != ROUTE_MAIN_TABS) {
+                navController.popBackStack(ROUTE_MAIN_TABS, inclusive = false)
+            }
+            scope.launch {
+                pagerState.animateScrollToPage(targetPage)
             }
         }
     }
@@ -255,46 +265,46 @@ fun TennisAppAuthenticatedRoot(
                     },
                 ) {
                     NavigationRailItem(
-                        selected = currentRoute == BottomTab.HOME.route,
+                        selected = activeTab == BottomTab.HOME,
                         onClick = { navigateToTab(BottomTab.HOME) },
                         icon = { Icon(Icons.Rounded.Home, contentDescription = null) },
                         label = {
                             Text(
                                 text = stringResource(R.string.nav_home),
-                                fontWeight = if (currentRoute == BottomTab.HOME.route) FontWeight.Bold else FontWeight.SemiBold,
+                                fontWeight = if (activeTab == BottomTab.HOME) FontWeight.Bold else FontWeight.SemiBold,
                             )
                         },
                     )
                     NavigationRailItem(
-                        selected = currentRoute == BottomTab.MATCHES.route,
+                        selected = activeTab == BottomTab.MATCHES,
                         onClick = { navigateToTab(BottomTab.MATCHES) },
                         icon = { Icon(Icons.Rounded.SportsTennis, contentDescription = null) },
                         label = {
                             Text(
                                 text = stringResource(R.string.nav_matches),
-                                fontWeight = if (currentRoute == BottomTab.MATCHES.route) FontWeight.Bold else FontWeight.SemiBold,
+                                fontWeight = if (activeTab == BottomTab.MATCHES) FontWeight.Bold else FontWeight.SemiBold,
                             )
                         },
                     )
                     NavigationRailItem(
-                        selected = currentRoute == BottomTab.PLAYERS.route,
+                        selected = activeTab == BottomTab.PLAYERS,
                         onClick = { navigateToTab(BottomTab.PLAYERS) },
                         icon = { Icon(Icons.Rounded.Groups, contentDescription = null) },
                         label = {
                             Text(
                                 text = stringResource(R.string.nav_players),
-                                fontWeight = if (currentRoute == BottomTab.PLAYERS.route) FontWeight.Bold else FontWeight.SemiBold,
+                                fontWeight = if (activeTab == BottomTab.PLAYERS) FontWeight.Bold else FontWeight.SemiBold,
                             )
                         },
                     )
                     NavigationRailItem(
-                        selected = currentRoute == BottomTab.STATS.route,
+                        selected = activeTab == BottomTab.STATS,
                         onClick = { navigateToTab(BottomTab.STATS) },
                         icon = { Icon(Icons.Rounded.BarChart, contentDescription = null) },
                         label = {
                             Text(
                                 text = stringResource(R.string.nav_stats),
-                                fontWeight = if (currentRoute == BottomTab.STATS.route) FontWeight.Bold else FontWeight.SemiBold,
+                                fontWeight = if (activeTab == BottomTab.STATS) FontWeight.Bold else FontWeight.SemiBold,
                             )
                         },
                     )
@@ -307,7 +317,7 @@ fun TennisAppAuthenticatedRoot(
                 bottomBar = {
                     if (!useNavRail && showChromeNav) {
                         TennisBottomBar(
-                            currentRoute = currentRoute,
+                            currentRoute = activeTabRoute,
                             onNavigate = navigateToTab,
                         )
                     }
@@ -321,57 +331,68 @@ fun TennisAppAuthenticatedRoot(
                 }
                 NavHost(
                     navController = navController,
-                    startDestination = BottomTab.HOME.route,
+                    startDestination = ROUTE_MAIN_TABS,
                     modifier = Modifier
                         .fillMaxSize()
                         .padding(innerPadding)
                         .windowInsetsPadding(contentInsets),
                 ) {
-                    composable(BottomTab.HOME.route) {
-                        HomeScreen(
-                            userName = displayName,
-                            userNationality = userNationality,
-                            avatarUrl = avatarUrl,
-                            isOnline = isOnline,
-                            summary = analytics.summary,
-                            matchesState = matchesState,
-                            opponentsState = opponentsState,
-                            playerNationalities = playerNationalities,
-                            onAvatarClick = { navController.navigate(ROUTE_PROFILE_SETTINGS) },
-                            onAddMatchClick = { navController.navigate("match_form") },
-                            onMatchClick = { matchId -> navController.navigate("match_detail/$matchId") },
-                            onOpponentClick = { oppId -> navController.navigate("opponent_profile/$oppId") },
-                            onViewAllMatches = { navigateToTab(BottomTab.MATCHES) },
-                            onViewAllPlayers = { navigateToTab(BottomTab.PLAYERS) },
-                        )
-                    }
-
-                    composable(BottomTab.PLAYERS.route) {
-                        PlayersScreen(
-                            opponentsState = opponentsState,
-                            matchesState = matchesState,
-                            onCreateOpponentClick = { navController.navigate("opponent_form") },
-                            onOpponentClick = { oppId -> navController.navigate("opponent_profile/$oppId") },
-                        )
-                    }
-
-                    composable(BottomTab.MATCHES.route) {
-                        MatchesScreen(
-                            matchesState = matchesState,
-                            userDisplayName = displayName,
-                            userNationality = userNationality,
-                            playerNationalities = playerNationalities,
-                            onMatchClick = { matchId -> navController.navigate("match_detail/$matchId") },
-                            onSetArchived = { matchId, archived -> viewModel.setMatchArchived(matchId, archived) },
-                            onDeleteMatch = { matchId -> viewModel.deleteMatch(matchId) },
-                        )
-                    }
-
-                    composable(BottomTab.STATS.route) {
-                        StatsScreen(
-                            analytics = analytics,
-                            onOpponentClick = { oppId -> navController.navigate("opponent_profile/$oppId") },
-                        )
+                    composable(ROUTE_MAIN_TABS) {
+                        val isSelectionLocked = activeTab == BottomTab.MATCHES && isMatchesSelectionMode
+                        BackHandler(enabled = pagerState.currentPage != 0 && !isSelectionLocked) {
+                            scope.launch { pagerState.animateScrollToPage(0) }
+                        }
+                        HorizontalPager(
+                            state = pagerState,
+                            userScrollEnabled = !isSelectionLocked,
+                            beyondViewportPageCount = 1,
+                            modifier = Modifier.fillMaxSize(),
+                        ) { page ->
+                            when (MAIN_PAGER_TABS[page]) {
+                                BottomTab.HOME -> HomeScreen(
+                                    userName = displayName,
+                                    userNationality = userNationality,
+                                    avatarUrl = avatarUrl,
+                                    isOnline = isOnline,
+                                    summary = analytics.summary,
+                                    matchesState = matchesState,
+                                    opponentsState = opponentsState,
+                                    playerNationalities = playerNationalities,
+                                    onAvatarClick = { navController.navigate(ROUTE_PROFILE_SETTINGS) },
+                                    onAddMatchClick = { navController.navigate("match_form") },
+                                    onMatchClick = { matchId -> navController.navigate("match_detail/$matchId") },
+                                    onOpponentClick = { oppId -> navController.navigate("opponent_profile/$oppId") },
+                                    onViewAllMatches = { navigateToTab(BottomTab.MATCHES) },
+                                    onViewAllPlayers = { navigateToTab(BottomTab.PLAYERS) },
+                                )
+                                BottomTab.MATCHES -> MatchesScreen(
+                                    matchesState = matchesState,
+                                    userDisplayName = displayName,
+                                    userNationality = userNationality,
+                                    playerNationalities = playerNationalities,
+                                    onMatchClick = { matchId -> navController.navigate("match_detail/$matchId") },
+                                    onSetArchived = { matchId, archived -> viewModel.setMatchArchived(matchId, archived) },
+                                    onSetMatchesArchived = { matchIds, archived -> viewModel.setMatchesArchived(matchIds, archived) },
+                                    onDeleteMatch = { matchId -> viewModel.deleteMatch(matchId) },
+                                    onDeleteMatches = { matchIds -> viewModel.deleteMatches(matchIds) },
+                                    onStatusMessage = { msg -> viewModel.showStatusMessage(msg) },
+                                    onSelectionModeChanged = { isMatchesSelectionMode = it },
+                                )
+                                BottomTab.PLAYERS -> PlayersScreen(
+                                    opponentsState = opponentsState,
+                                    matchesState = matchesState,
+                                    onCreateOpponentClick = { navController.navigate("opponent_form") },
+                                    onOpponentClick = { oppId -> navController.navigate("opponent_profile/$oppId") },
+                                )
+                                BottomTab.STATS -> StatsScreen(
+                                    analytics = analytics,
+                                    onOpponentClick = { oppId -> navController.navigate("opponent_profile/$oppId") },
+                                    matches = matches,
+                                    opponents = opponents,
+                                )
+                                BottomTab.ADD_MATCH -> Unit
+                            }
+                        }
                     }
 
                     composable(

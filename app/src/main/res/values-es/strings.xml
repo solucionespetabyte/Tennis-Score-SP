@@ -64,8 +64,8 @@
     <!-- Players -->
     <string name="players_title">Jugadores</string>
     <string name="players_search_hint">Buscar por nombre o club…</string>
-    <string name="players_sort_name">Orden: Nombre</string>
-    <string name="players_sort_matches">Orden: Más Partidos</string>
+    <string name="players_sort_name_short">↓ Nombre</string>
+    <string name="players_sort_matches_short">↓ Partidos</string>
     <string name="players_add_opponent">Nuevo Jugador</string>
     <string name="players_matches_count">%1$d Partidos</string>
     <string name="players_one_match">1 Partido</string>
@@ -182,6 +182,13 @@
     <string name="matches_archive_confirm">¿Deseas archivar \"%1$s\"? Se moverá a la pestaña Archivados.</string>
     <string name="matches_restore_confirm">¿Deseas restaurar \"%1$s\" a la pestaña Activos?</string>
     <string name="matches_delete_confirm">¿Deseas eliminar \"%1$s\"? Podrás restaurarlo desde Eliminados recientemente durante 30 días.</string>
+    <string name="matches_selected_count">%1$d seleccionados</string>
+    <string name="matches_select_all">Seleccionar todo</string>
+    <string name="matches_deselect_all">Deseleccionar todo</string>
+    <string name="matches_share">Compartir</string>
+    <string name="matches_archive_multiple_confirm">¿Deseas archivar los %1$d partidos seleccionados? Se moverán a la pestaña Archivados.</string>
+    <string name="matches_restore_multiple_confirm">¿Deseas restaurar los %1$d partidos seleccionados a la pestaña Activos?</string>
+    <string name="matches_delete_multiple_confirm">¿Deseas eliminar los %1$d partidos seleccionados? Podrás restaurarlos desde Eliminados recientemente durante 30 días.</string>
 
     <!-- Match Detail -->
     <string name="match_detail_title">Detalle del Partido</string>
@@ -190,7 +197,6 @@
     <string name="match_detail_share">Compartir</string>
     <string name="match_share_tiebreak_suffix"> (Tie-Break)</string>
     <string name="match_share_score">Marcador: %1$s</string>
-    <string name="match_share_surface">Superficie: %1$s · %2$d min · %3$s</string>
     <string name="match_share_location">Ubicación: %1$s</string>
     <string name="match_share_error">No hay una aplicación disponible para compartir este partido.</string>
     <string name="match_detail_edit">Editar</string>
@@ -350,4 +356,7 @@
     <string name="cd_clear_nationality">Quitar nacionalidad</string>
     <string name="cd_generic_flag">Bandera de las Naciones Unidas</string>
     <string name="cd_winner_indicator">Ganador</string>
+    <string name="cd_exit_selection">Salir del modo de selección</string>
+    <string name="cd_select_match">Seleccionar partido</string>
+    <string name="cd_deselect_match">Deseleccionar partido</string>
 </resources>
