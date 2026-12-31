@@ -202,11 +202,4 @@ data class MatchRecord(
             opponentName
         }
     }
-
-    fun doublesDetailSubtitle(userDisplayName: String): String {
-        val youName = userDisplayName.ifBlank { "You" }
-        val team = listOfNotNull(youName, teammateName?.takeIf { it.isNotBlank() }).joinToString(" / ")
-        val opps = listOfNotNull(opponentName.takeIf { it.isNotBlank() }, opponent2Name?.takeIf { it.isNotBlank() }).joinToString(" / ")
-        return "$team vs $opps"
-    }
 }
