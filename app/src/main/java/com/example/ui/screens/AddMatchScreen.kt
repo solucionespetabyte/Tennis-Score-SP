@@ -103,6 +103,7 @@ import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.data.local.resolveTennisErrorResId
 import com.example.data.model.CourtSurface
+import com.example.data.model.FieldLimits
 import com.example.data.model.MAX_POINTS_PER_SET
 import com.example.data.model.MAX_SETS_PER_MATCH
 import com.example.data.model.MatchFormat
@@ -958,7 +959,9 @@ fun AddEditMatchScreen(
                         if (durationPreset == -1L) {
                             OutlinedTextField(
                                 value = customDurationText,
-                                onValueChange = { input -> customDurationText = input.filter { it.isDigit() }.take(3) },
+                                onValueChange = { input ->
+                                    customDurationText = input.filter { it.isDigit() }.take(FieldLimits.DURATION_MAX_DIGITS)
+                                },
                                 label = { Text(stringResource(R.string.match_duration_label)) },
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                                 singleLine = true,
@@ -969,7 +972,7 @@ fun AddEditMatchScreen(
 
                         OutlinedTextField(
                             value = location,
-                            onValueChange = { location = it },
+                            onValueChange = { location = it.take(FieldLimits.LOCATION) },
                             label = { Text(stringResource(R.string.match_location_label)) },
                             placeholder = { Text(stringResource(R.string.match_location_hint)) },
                             singleLine = true,
@@ -979,9 +982,16 @@ fun AddEditMatchScreen(
 
                         OutlinedTextField(
                             value = notes,
-                            onValueChange = { notes = it },
+                            onValueChange = { notes = it.take(FieldLimits.NOTES) },
                             label = { Text(stringResource(R.string.match_notes_label)) },
                             placeholder = { Text(stringResource(R.string.match_notes_hint)) },
+                            supportingText = {
+                                Text(
+                                    text = "${notes.length}/${FieldLimits.NOTES}",
+                                    textAlign = TextAlign.End,
+                                    modifier = Modifier.fillMaxWidth(),
+                                )
+                            },
                             minLines = 2,
                             maxLines = 5,
                             shape = RoundedCornerShape(14.dp),
@@ -1489,7 +1499,7 @@ private fun PlayerSelectorRow(
                 if (players.isNotEmpty()) {
                     OutlinedTextField(
                         value = searchQuery,
-                        onValueChange = { searchQuery = it },
+                        onValueChange = { searchQuery = it.take(FieldLimits.SEARCH_QUERY) },
                         placeholder = { Text(stringResource(R.string.match_player_search_hint)) },
                         leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
                         trailingIcon = {

@@ -43,6 +43,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.R
+import com.example.data.model.FieldLimits
 import com.example.data.model.MatchRecord
 import com.example.data.model.Opponent
 import com.example.data.model.TennisAnalytics
@@ -147,7 +148,7 @@ fun PlayersScreen(
             AnimatedVisibility(visible = showSearch) {
                 OutlinedTextField(
                     value = query,
-                    onValueChange = { query = it },
+                    onValueChange = { query = it.take(FieldLimits.SEARCH_QUERY) },
                     placeholder = { Text(stringResource(R.string.players_search_hint)) },
                     leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
                     trailingIcon = {

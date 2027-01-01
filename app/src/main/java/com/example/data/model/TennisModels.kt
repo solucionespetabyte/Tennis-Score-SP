@@ -133,6 +133,19 @@ data class MatchSetItem(
 )
 
 const val MAX_SETS_PER_MATCH = 5
+
+object FieldLimits {
+    const val DURATION_MAX_DIGITS = 3
+    const val AGE_MAX_DIGITS = 3
+    const val PLAYER_FIRST_NAME = 30
+    const val PLAYER_LAST_NAME = 30
+    const val PLAYER_FULL_NAME = 65
+    const val PROFILE_NAME = 50
+    const val CLUB = 50
+    const val LOCATION = 80
+    const val NOTES = 128
+    const val SEARCH_QUERY = 50
+}
 const val MAX_POINTS_PER_SET = 70L
 
 fun formatFirstAndLastInitial(fullName: String, fallback: String = "?"): String {

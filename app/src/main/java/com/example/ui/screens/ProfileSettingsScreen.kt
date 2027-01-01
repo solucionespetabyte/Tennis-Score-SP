@@ -98,6 +98,7 @@ import com.example.data.model.AppLanguage
 import com.example.data.model.AppTheme
 import com.example.data.model.CourtSurface
 import com.example.data.model.DominantHand
+import com.example.data.model.FieldLimits
 import com.example.data.model.LightColorTheme
 import com.example.data.model.UserProfile
 import com.example.ui.components.ExpressiveButton
@@ -359,7 +360,7 @@ fun ProfileSettingsScreen(
                             )
                             TextField(
                                 value = name,
-                                onValueChange = { name = it },
+                                onValueChange = { name = it.take(FieldLimits.PROFILE_NAME) },
                                 singleLine = true,
                                 shape = RoundedCornerShape(14.dp),
                                 colors = TextFieldDefaults.colors(
@@ -851,7 +852,7 @@ fun ProfileSettingsScreen(
             text = {
                 OutlinedTextField(
                     value = ageInput,
-                    onValueChange = { input -> ageInput = input.filter { it.isDigit() }.take(3) },
+                    onValueChange = { input -> ageInput = input.filter { it.isDigit() }.take(FieldLimits.AGE_MAX_DIGITS) },
                     label = { Text(stringResource(R.string.profile_age)) },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     singleLine = true,

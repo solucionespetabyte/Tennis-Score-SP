@@ -49,11 +49,13 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.example.R
 import com.example.data.local.resolveTennisErrorResId
+import com.example.data.model.FieldLimits
 import com.example.data.model.Opponent
 import com.example.ui.components.ExpressiveButton
 import com.example.ui.components.ExpressiveTextButton
@@ -147,7 +149,7 @@ fun CreateEditOpponentScreen(
                     ) {
                         OutlinedTextField(
                             value = firstName,
-                            onValueChange = { firstName = it; errorMsg = null },
+                            onValueChange = { firstName = it.take(FieldLimits.PLAYER_FIRST_NAME); errorMsg = null },
                             label = { Text(stringResource(R.string.opponent_first_name)) },
                             singleLine = true,
                             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
@@ -156,7 +158,7 @@ fun CreateEditOpponentScreen(
                         )
                         OutlinedTextField(
                             value = lastName,
-                            onValueChange = { lastName = it; errorMsg = null },
+                            onValueChange = { lastName = it.take(FieldLimits.PLAYER_LAST_NAME); errorMsg = null },
                             label = { Text(stringResource(R.string.opponent_last_name)) },
                             singleLine = true,
                             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
@@ -165,7 +167,7 @@ fun CreateEditOpponentScreen(
                         )
                         OutlinedTextField(
                             value = club,
-                            onValueChange = { club = it },
+                            onValueChange = { club = it.take(FieldLimits.CLUB) },
                             label = { Text(stringResource(R.string.opponent_club)) },
                             singleLine = true,
                             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
@@ -198,8 +200,15 @@ fun CreateEditOpponentScreen(
                         )
                         OutlinedTextField(
                             value = notes,
-                            onValueChange = { notes = it },
+                            onValueChange = { notes = it.take(FieldLimits.NOTES) },
                             placeholder = { Text(stringResource(R.string.opponent_notes_hint)) },
+                            supportingText = {
+                                Text(
+                                    text = "${notes.length}/${FieldLimits.NOTES}",
+                                    textAlign = TextAlign.End,
+                                    modifier = Modifier.fillMaxWidth(),
+                                )
+                            },
                             minLines = 3,
                             maxLines = 6,
                             shape = RoundedCornerShape(16.dp),
@@ -342,7 +351,7 @@ fun InlineCreateOpponentDialog(
                 ) {
                     OutlinedTextField(
                         value = firstName,
-                        onValueChange = { firstName = it; errorMsg = null },
+                        onValueChange = { firstName = it.take(FieldLimits.PLAYER_FIRST_NAME); errorMsg = null },
                         label = { Text(stringResource(R.string.opponent_first_name)) },
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
@@ -351,7 +360,7 @@ fun InlineCreateOpponentDialog(
                     )
                     OutlinedTextField(
                         value = lastName,
-                        onValueChange = { lastName = it; errorMsg = null },
+                        onValueChange = { lastName = it.take(FieldLimits.PLAYER_LAST_NAME); errorMsg = null },
                         label = { Text(stringResource(R.string.opponent_last_name)) },
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
@@ -360,7 +369,7 @@ fun InlineCreateOpponentDialog(
                     )
                     OutlinedTextField(
                         value = club,
-                        onValueChange = { club = it },
+                        onValueChange = { club = it.take(FieldLimits.CLUB) },
                         label = { Text(stringResource(R.string.opponent_club)) },
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
@@ -375,9 +384,16 @@ fun InlineCreateOpponentDialog(
                     )
                     OutlinedTextField(
                         value = notes,
-                        onValueChange = { notes = it },
+                        onValueChange = { notes = it.take(FieldLimits.NOTES) },
                         label = { Text(stringResource(R.string.opponent_notes_title)) },
                         placeholder = { Text(stringResource(R.string.opponent_notes_hint)) },
+                        supportingText = {
+                            Text(
+                                text = "${notes.length}/${FieldLimits.NOTES}",
+                                textAlign = TextAlign.End,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        },
                         minLines = 2,
                         maxLines = 4,
                         shape = RoundedCornerShape(14.dp),

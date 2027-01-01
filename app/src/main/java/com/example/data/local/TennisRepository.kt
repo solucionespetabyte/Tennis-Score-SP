@@ -6,6 +6,7 @@ import com.example.data.model.AppLanguage
 import com.example.data.model.AppTheme
 import com.example.data.model.CourtSurface
 import com.example.data.model.DominantHand
+import com.example.data.model.FieldLimits
 import com.example.data.model.MatchFormat
 import com.example.data.model.MatchRecord
 import com.example.data.model.MatchResult
@@ -89,7 +90,7 @@ class TennisRepository(
         check(uid == user.uid)
         val cutoff = System.currentTimeMillis() - THIRTY_DAYS_MILLIS
         val now = System.currentTimeMillis()
-        val cleanName = (user.displayName?.trim()?.takeIf { it.isNotEmpty() } ?: "Tennis Player").take(80)
+        val cleanName = (user.displayName?.trim()?.takeIf { it.isNotEmpty() } ?: "Tennis Player").take(FieldLimits.PROFILE_NAME)
         val cleanEmail = (user.email?.trim() ?: "").take(120)
         val cleanAvatar = user.photoUrl?.toString()?.take(500)
         dao.ensureUserProfileTransaction(
@@ -124,7 +125,7 @@ class TennisRepository(
         theme: AppTheme,
     ): Result<Unit> = try {
         val uid = requireUserId()
-        val cleanName = name.trim().take(80)
+        val cleanName = name.trim().take(FieldLimits.PROFILE_NAME)
         if (cleanName.isEmpty()) throw TennisDomainException.InvalidName()
         if (age != null && age !in 5L..120L) throw TennisDomainException.InvalidAge()
         val existing = dao.getUserProfileOnce(uid)
@@ -159,8 +160,8 @@ class TennisRepository(
         notes: String?,
     ): Result<String> = try {
         val uid = requireUserId()
-        val cleanFirst = firstName.trim().take(50)
-        val cleanLast = lastName.trim().take(50)
+        val cleanFirst = firstName.trim().take(FieldLimits.PLAYER_FIRST_NAME)
+        val cleanLast = lastName.trim().take(FieldLimits.PLAYER_LAST_NAME)
         if (cleanFirst.isEmpty()) throw TennisDomainException.InvalidName()
 
         val id = UUID.randomUUID().toString()
@@ -171,9 +172,9 @@ class TennisRepository(
                 userId = uid,
                 firstName = cleanFirst,
                 lastName = cleanLast,
-                club = club?.trim()?.takeIf { it.isNotEmpty() }?.take(80),
+                club = club?.trim()?.takeIf { it.isNotEmpty() }?.take(FieldLimits.CLUB),
                 nationality = normalizeCountryCode(nationality),
-                notes = notes?.trim()?.takeIf { it.isNotEmpty() }?.take(2000),
+                notes = notes?.trim()?.takeIf { it.isNotEmpty() }?.take(FieldLimits.NOTES),
                 createdAtMillis = now,
                 updatedAtMillis = now,
             )
@@ -195,8 +196,8 @@ class TennisRepository(
     ): Result<Unit> = try {
         val uid = requireUserId()
         if (opponentId.isBlank()) throw TennisDomainException.OpponentRequired()
-        val cleanFirst = firstName.trim().take(50)
-        val cleanLast = lastName.trim().take(50)
+        val cleanFirst = firstName.trim().take(FieldLimits.PLAYER_FIRST_NAME)
+        val cleanLast = lastName.trim().take(FieldLimits.PLAYER_LAST_NAME)
         if (cleanFirst.isEmpty()) throw TennisDomainException.InvalidName()
 
         val owner = dao.getOpponentOwnerUserId(opponentId)
@@ -211,9 +212,9 @@ class TennisRepository(
                 userId = uid,
                 firstName = cleanFirst,
                 lastName = cleanLast,
-                club = club?.trim()?.takeIf { it.isNotEmpty() }?.take(80),
+                club = club?.trim()?.takeIf { it.isNotEmpty() }?.take(FieldLimits.CLUB),
                 nationality = normalizeCountryCode(nationality),
-                notes = notes?.trim()?.takeIf { it.isNotEmpty() }?.take(2000),
+                notes = notes?.trim()?.takeIf { it.isNotEmpty() }?.take(FieldLimits.NOTES),
                 deletedAtMillis = existing?.deletedAtMillis,
                 createdAtMillis = existing?.createdAtMillis ?: now,
                 updatedAtMillis = now,
@@ -306,13 +307,13 @@ class TennisRepository(
         val opp1Entity = dao.getOpponentOnce(uid, opponentId)
         val teammateEntity = cleanTeammateId?.let { dao.getOpponentOnce(uid, it) }
         val opp2Entity = cleanOpp2Id?.let { dao.getOpponentOnce(uid, it) }
-        val resolvedOpp1Name = (opp1Entity?.fullName ?: opponentName).trim().take(105)
-        val resolvedOpp1Club = if (opp1Entity != null) opp1Entity.club else opponentClub?.trim()?.takeIf { it.isNotEmpty() }?.take(80)
+        val resolvedOpp1Name = (opp1Entity?.fullName ?: opponentName).trim().take(FieldLimits.PLAYER_FULL_NAME)
+        val resolvedOpp1Club = if (opp1Entity != null) opp1Entity.club else opponentClub?.trim()?.takeIf { it.isNotEmpty() }?.take(FieldLimits.CLUB)
         val resolvedTeammateName = if (cleanTeammateId != null) {
-            (teammateEntity?.fullName ?: teammateName)?.trim()?.takeIf { it.isNotEmpty() }?.take(105)
+            (teammateEntity?.fullName ?: teammateName)?.trim()?.takeIf { it.isNotEmpty() }?.take(FieldLimits.PLAYER_FULL_NAME)
         } else null
         val resolvedOpp2Name = if (cleanOpp2Id != null) {
-            (opp2Entity?.fullName ?: opponent2Name)?.trim()?.takeIf { it.isNotEmpty() }?.take(105)
+            (opp2Entity?.fullName ?: opponent2Name)?.trim()?.takeIf { it.isNotEmpty() }?.take(FieldLimits.PLAYER_FULL_NAME)
         } else null
         val normalizedSets = sets.mapIndexed { idx, s ->
             MatchSetItem(
@@ -337,11 +338,11 @@ class TennisRepository(
                 surface = surface.name,
                 matchDateMillis = matchDateMillis,
                 durationMinutes = durationMinutes,
-                location = location?.trim()?.takeIf { it.isNotEmpty() }?.take(120),
+                location = location?.trim()?.takeIf { it.isNotEmpty() }?.take(FieldLimits.LOCATION),
                 result = result.name,
                 decidedByTieBreak = decidedByTieBreak,
                 sets = normalizedSets,
-                notes = notes?.trim()?.takeIf { it.isNotEmpty() }?.take(2000),
+                notes = notes?.trim()?.takeIf { it.isNotEmpty() }?.take(FieldLimits.NOTES),
                 rating = rating,
                 archived = false,
                 createdAtMillis = now,
@@ -403,13 +404,13 @@ class TennisRepository(
         val opp1Entity = dao.getOpponentOnce(uid, opponentId)
         val teammateEntity = cleanTeammateId?.let { dao.getOpponentOnce(uid, it) }
         val opp2Entity = cleanOpp2Id?.let { dao.getOpponentOnce(uid, it) }
-        val resolvedOpp1Name = (opp1Entity?.fullName ?: opponentName).trim().take(105)
-        val resolvedOpp1Club = if (opp1Entity != null) opp1Entity.club else opponentClub?.trim()?.takeIf { it.isNotEmpty() }?.take(80)
+        val resolvedOpp1Name = (opp1Entity?.fullName ?: opponentName).trim().take(FieldLimits.PLAYER_FULL_NAME)
+        val resolvedOpp1Club = if (opp1Entity != null) opp1Entity.club else opponentClub?.trim()?.takeIf { it.isNotEmpty() }?.take(FieldLimits.CLUB)
         val resolvedTeammateName = if (cleanTeammateId != null) {
-            (teammateEntity?.fullName ?: teammateName)?.trim()?.takeIf { it.isNotEmpty() }?.take(105)
+            (teammateEntity?.fullName ?: teammateName)?.trim()?.takeIf { it.isNotEmpty() }?.take(FieldLimits.PLAYER_FULL_NAME)
         } else null
         val resolvedOpp2Name = if (cleanOpp2Id != null) {
-            (opp2Entity?.fullName ?: opponent2Name)?.trim()?.takeIf { it.isNotEmpty() }?.take(105)
+            (opp2Entity?.fullName ?: opponent2Name)?.trim()?.takeIf { it.isNotEmpty() }?.take(FieldLimits.PLAYER_FULL_NAME)
         } else null
         val normalizedSets = sets.mapIndexed { idx, s ->
             MatchSetItem(
@@ -434,11 +435,11 @@ class TennisRepository(
                 surface = surface.name,
                 matchDateMillis = matchDateMillis,
                 durationMinutes = durationMinutes,
-                location = location?.trim()?.takeIf { it.isNotEmpty() }?.take(120),
+                location = location?.trim()?.takeIf { it.isNotEmpty() }?.take(FieldLimits.LOCATION),
                 result = result.name,
                 decidedByTieBreak = decidedByTieBreak,
                 sets = normalizedSets,
-                notes = notes?.trim()?.takeIf { it.isNotEmpty() }?.take(2000),
+                notes = notes?.trim()?.takeIf { it.isNotEmpty() }?.take(FieldLimits.NOTES),
                 rating = rating,
                 archived = existing?.archived ?: false,
                 deletedAtMillis = existing?.deletedAtMillis,

@@ -4,6 +4,7 @@ import com.example.data.model.AppLanguage
 import com.example.data.model.AppTheme
 import com.example.data.model.CourtSurface
 import com.example.data.model.DominantHand
+import com.example.data.model.FieldLimits
 import com.example.data.model.MAX_POINTS_PER_SET
 import com.example.data.model.MAX_SETS_PER_MATCH
 import com.example.data.model.MatchFormat
@@ -157,7 +158,7 @@ object TennisBackupManager {
 
         val prefs = root.optJSONObject("userProfile")?.let { obj ->
             BackupUserPreferences(
-                name = obj.optNullableString("name")?.trim()?.takeIf { it.isNotEmpty() }?.take(80),
+                name = obj.optNullableString("name")?.trim()?.takeIf { it.isNotEmpty() }?.take(FieldLimits.PROFILE_NAME),
                 age = obj.optNullableLong("age")?.takeIf { it in 5L..120L },
                 dominantHand = obj.optNullableString("dominantHand")?.let { DominantHand.fromRaw(it) },
                 nationality = normalizeCountryCode(obj.optNullableString("nationality")),
@@ -194,7 +195,7 @@ object TennisBackupManager {
             for (i in 0 until opponentsArr.length()) {
                 val obj = opponentsArr.optJSONObject(i) ?: continue
                 val rawId = obj.optString("id", "").trim()
-                val firstName = obj.optString("firstName", "").trim().take(50)
+                val firstName = obj.optString("firstName", "").trim().take(FieldLimits.PLAYER_FIRST_NAME)
                 if (rawId.isEmpty() || firstName.isEmpty() || !seenRawOpponentIds.add(rawId)) continue
 
                 val safeId = mapPlayerId(rawId)
@@ -203,10 +204,10 @@ object TennisBackupManager {
                         id = safeId,
                         userId = targetUserId,
                         firstName = firstName,
-                        lastName = obj.optString("lastName", "").trim().take(50),
-                        club = obj.optNullableString("club")?.trim()?.takeIf { it.isNotEmpty() }?.take(80),
+                        lastName = obj.optString("lastName", "").trim().take(FieldLimits.PLAYER_LAST_NAME),
+                        club = obj.optNullableString("club")?.trim()?.takeIf { it.isNotEmpty() }?.take(FieldLimits.CLUB),
                         nationality = normalizeCountryCode(obj.optNullableString("nationality")),
-                        notes = obj.optNullableString("notes")?.trim()?.takeIf { it.isNotEmpty() }?.take(2000),
+                        notes = obj.optNullableString("notes")?.trim()?.takeIf { it.isNotEmpty() }?.take(FieldLimits.NOTES),
                         deletedAtMillis = obj.optNullableLong("deletedAtMillis"),
                         createdAtMillis = obj.optLong("createdAtMillis", now),
                         updatedAtMillis = obj.optLong("updatedAtMillis", now),
@@ -223,7 +224,7 @@ object TennisBackupManager {
                 val obj = matchesArr.optJSONObject(i) ?: continue
                 val rawId = obj.optString("id", "").trim()
                 val rawOppId = obj.optString("opponentId", "").trim()
-                val oppName = obj.optString("opponentName", "").trim().take(105)
+                val oppName = obj.optString("opponentName", "").trim().take(FieldLimits.PLAYER_FULL_NAME)
                 if (rawId.isEmpty() || rawOppId.isEmpty() || oppName.isEmpty()) continue
 
                 val safeMatchId = if (isRouteSafeId(rawId) && rawId !in usedMatchIds) {
@@ -274,16 +275,16 @@ object TennisBackupManager {
                         userId = targetUserId,
                         opponentId = safeOppId,
                         opponentName = oppName,
-                        opponentClub = obj.optNullableString("opponentClub")?.trim()?.takeIf { it.isNotEmpty() }?.take(80),
+                        opponentClub = obj.optNullableString("opponentClub")?.trim()?.takeIf { it.isNotEmpty() }?.take(FieldLimits.CLUB),
                         teammateId = mappedTeammateId,
                         teammateName = if (mappedTeammateId != null) {
-                            obj.optNullableString("teammateName")?.trim()?.takeIf { it.isNotEmpty() }?.take(105)
+                            obj.optNullableString("teammateName")?.trim()?.takeIf { it.isNotEmpty() }?.take(FieldLimits.PLAYER_FULL_NAME)
                         } else {
                             null
                         },
                         opponent2Id = mappedOpp2Id,
                         opponent2Name = if (mappedOpp2Id != null) {
-                            obj.optNullableString("opponent2Name")?.trim()?.takeIf { it.isNotEmpty() }?.take(105)
+                            obj.optNullableString("opponent2Name")?.trim()?.takeIf { it.isNotEmpty() }?.take(FieldLimits.PLAYER_FULL_NAME)
                         } else {
                             null
                         },
@@ -292,11 +293,11 @@ object TennisBackupManager {
                         surface = surface,
                         matchDateMillis = safeDateMillis,
                         durationMinutes = obj.optLong("durationMinutes", 60L).coerceIn(1L, 600L),
-                        location = obj.optNullableString("location")?.trim()?.takeIf { it.isNotEmpty() }?.take(120),
+                        location = obj.optNullableString("location")?.trim()?.takeIf { it.isNotEmpty() }?.take(FieldLimits.LOCATION),
                         result = result,
                         decidedByTieBreak = obj.optBoolean("decidedByTieBreak", false),
                         sets = parsedSets,
-                        notes = obj.optNullableString("notes")?.trim()?.takeIf { it.isNotEmpty() }?.take(2000),
+                        notes = obj.optNullableString("notes")?.trim()?.takeIf { it.isNotEmpty() }?.take(FieldLimits.NOTES),
                         rating = obj.optNullableLong("rating")?.takeIf { it in 1L..5L },
                         archived = obj.optBoolean("archived", false),
                         deletedAtMillis = obj.optNullableLong("deletedAtMillis"),

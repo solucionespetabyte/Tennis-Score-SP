@@ -57,6 +57,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.example.R
+import com.example.data.model.FieldLimits
 import com.example.data.model.countryCodeToFlagEmoji
 import com.example.data.model.countryDisplayName
 import com.example.data.model.getLocalizedCountries
@@ -272,7 +273,7 @@ private fun NationalityPickerDialog(
 
                 OutlinedTextField(
                     value = query,
-                    onValueChange = { query = it },
+                    onValueChange = { query = it.take(FieldLimits.SEARCH_QUERY) },
                     placeholder = { Text(stringResource(R.string.nationality_search_hint)) },
                     leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
                     trailingIcon = {

@@ -77,6 +77,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.data.model.CourtSurface
+import com.example.data.model.FieldLimits
 import com.example.data.model.MatchFormat
 import com.example.data.model.MatchRecord
 import com.example.data.model.MatchResult
@@ -325,7 +326,7 @@ fun MatchesScreen(
             AnimatedVisibility(visible = showSearch && !isSelectionMode) {
                 OutlinedTextField(
                     value = query,
-                    onValueChange = { query = it },
+                    onValueChange = { query = it.take(FieldLimits.SEARCH_QUERY) },
                     placeholder = { Text(stringResource(R.string.matches_search_hint)) },
                     leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
                     trailingIcon = {

@@ -4,6 +4,7 @@ import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey
 import androidx.room.TypeConverter
+import com.example.data.model.FieldLimits
 import com.example.data.model.MatchRecord
 import com.example.data.model.MatchSetItem
 import com.example.data.model.Opponent
@@ -61,7 +62,7 @@ data class OpponentEntity(
         get() = listOf(firstName.trim(), lastName.trim())
             .filter { it.isNotEmpty() }
             .joinToString(" ")
-            .take(105)
+            .take(FieldLimits.PLAYER_FULL_NAME)
 
     fun toDomain(): Opponent = Opponent(
         id = id,
